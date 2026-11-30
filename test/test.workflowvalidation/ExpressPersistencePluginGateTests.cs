@@ -9,8 +9,16 @@
 // modifications are permitted.
 
 using FluentAssertions;
+using Moq;
+using Neo;
+using Neo.Cryptography;
+using Neo.Ledger;
+using Neo.Network.P2P.Payloads;
+using Neo.Persistence;
+using Neo.Persistence.Providers;
 using NeoExpress.Node;
 using System;
+using System.Reflection;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -38,6 +46,24 @@ public class ExpressPersistencePluginGateTests : IDisposable
 {
     static readonly TimeSpan EnterTimeout = TimeSpan.FromSeconds(5);
     static readonly TimeSpan BreachWindow = TimeSpan.FromMilliseconds(200);
+
+    const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    // The store fields and the Committed handler are private; drive the real
+    // staging/commit pipeline through reflection, as the notification index
+    // tests do.
+    static readonly FieldInfo AppLogsStoreField =
+        typeof(ExpressPersistencePlugin).GetField("appLogsStore", AnyInstance)
+        ?? throw new InvalidOperationException("appLogsStore field not found");
+    static readonly FieldInfo NotificationsStoreField =
+        typeof(ExpressPersistencePlugin).GetField("notificationsStore", AnyInstance)
+        ?? throw new InvalidOperationException("notificationsStore field not found");
+    static readonly MethodInfo OnCommittingMethod =
+        typeof(ExpressPersistencePlugin).GetMethod("OnCommitting", AnyInstance)
+        ?? throw new InvalidOperationException("OnCommitting not found");
+    static readonly MethodInfo OnCommittedMethod =
+        typeof(ExpressPersistencePlugin).GetMethod("OnCommitted", AnyInstance)
+        ?? throw new InvalidOperationException("OnCommitted not found");
 
     static System.Threading.CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -203,6 +229,60 @@ public class ExpressPersistencePluginGateTests : IDisposable
         finally
         {
             checkpointRelease.TrySetResult();
+            try
+            {
+                await checkpoint.WaitAsync(EnterTimeout, Token);
+            }
+            catch (Exception) { }
+        }
+    }
+
+    [Fact]
+    public async Task Persist_cycle_is_released_when_the_staged_log_commit_throws()
+    {
+        // Committed is the only place a cycle opened in OnCommitting normally
+        // ends. Neo catches and logs a plugin handler's exception, so a failing
+        // log commit (RocksDB I/O error) would otherwise leave the gate held
+        // forever and every later checkpoint action would wait on a cycle that
+        // is already over.
+        var failingSnapshot = new Mock<IStoreSnapshot>();
+        failingSnapshot.Setup(s => s.Commit()).Throws(new InvalidOperationException("log store write failure"));
+        var failingStore = new Mock<IStore>();
+        failingStore.Setup(s => s.GetSnapshot()).Returns(failingSnapshot.Object);
+        AppLogsStoreField.SetValue(plugin, failingStore.Object);
+        NotificationsStoreField.SetValue(plugin, new MemoryStore());
+
+        var block = new Block
+        {
+            Header = new Header
+            {
+                Index = 1,
+                PrevHash = UInt256.Zero,
+                MerkleRoot = MerkleTree.ComputeRoot(Array.Empty<UInt256>()),
+                Timestamp = 1_000,
+                PrimaryIndex = 0,
+                NextConsensus = UInt160.Zero,
+                Witness = Witness.Empty,
+            },
+            Transactions = Array.Empty<Transaction>(),
+        };
+        OnCommittingMethod.Invoke(plugin, new object?[] { null, block, null, Array.Empty<Blockchain.ApplicationExecuted>() })
+            .Should().BeNull();
+
+        var commit = () => OnCommittedMethod.Invoke(plugin, new object?[] { null, block });
+        commit.Should().Throw<TargetInvocationException>()
+            .Which.InnerException.Should().BeOfType<InvalidOperationException>();
+
+        var checkpointInside = Gate();
+        Task checkpoint = Task.CompletedTask;
+        try
+        {
+            checkpoint = Task.Run(() => plugin.RunOutsidePersistCycle(() => checkpointInside.SetResult()), Token);
+            // with the bug the gate is still held and this wait times out
+            await checkpointInside.Task.WaitAsync(EnterTimeout, Token);
+        }
+        finally
+        {
             try
             {
                 await checkpoint.WaitAsync(EnterTimeout, Token);

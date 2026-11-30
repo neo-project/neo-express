@@ -270,9 +270,20 @@ namespace NeoExpress.Node
 
         void OnCommitted(NeoSystem system, Block block)
         {
-            appLogsSnapshot?.Commit();
-            notificationsSnapshot?.Commit();
-            EndPersistCycle();
+            try
+            {
+                appLogsSnapshot?.Commit();
+                notificationsSnapshot?.Commit();
+            }
+            finally
+            {
+                // This is the only place a cycle opened in OnCommitting normally
+                // ends. A failed log commit (RocksDB I/O error) is caught and
+                // logged by Neo's plugin handler wrapper, so without releasing
+                // here the gate would stay held forever and every later
+                // checkpoint action would wait on a cycle that is already over.
+                EndPersistCycle();
+            }
         }
 
         // TxLogToJson and BlockLogToJson copied from Neo.Plugins.LogReader in the ApplicationLogs plugin

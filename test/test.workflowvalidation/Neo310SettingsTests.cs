@@ -31,10 +31,10 @@ public class Neo310SettingsTests
         var neoRpcServerVersion = props.Descendants(ns + "NeoRpcServerVersion").Single().Value;
 
         neoVersion.Should().StartWith("3.11.");
-        // The module and neo-node package feeds have not published matching 3.11.x versions yet.
-        neoModuleVersion.Should().StartWith("3.10.");
+        neoModuleVersion.Should().StartWith("3.11.");
+        neoRpcServerVersion.Should().StartWith("3.11.");
+        // Neo.ConsoleService 3.11.x is not published yet, so DBFT stays on the 3.10 line.
         neoConsensusDbftVersion.Should().StartWith("3.10.");
-        neoRpcServerVersion.Should().StartWith("3.10.");
     }
 
     [Fact]

@@ -235,8 +235,7 @@ namespace NeoExpress.Node
         public async Task<Block> GetLatestBlockAsync()
         {
             var hash = await rpcClient.GetBestBlockHashAsync().ConfigureAwait(false);
-            var rpcBlock = await rpcClient.GetBlockAsync(hash).ConfigureAwait(false);
-            return rpcBlock.Block;
+            return await GetBlockAsync(hash).ConfigureAwait(false);
         }
 
         public async Task<(Transaction tx, Neo.Network.RPC.Models.RpcApplicationLog? appLog)> GetTransactionAsync(UInt256 txHash)

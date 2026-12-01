@@ -26,6 +26,10 @@ may not exactly match a publicly released version.
 * Deploy and update fee estimation is padded to cover the shortfall between RPC estimation and persist-time consumption; commands wait for the application log and report FAULT as an error
 * `show transaction` accepts unconfirmed online transactions
 * `contract download` defaults its RPC URI to MainNet
+* Updated to Neo 3.11.3
+* Updated Neo module dependencies and Neo.Plugins.RpcServer to 3.11.3; Neo.Plugins.RpcServer uses its own `NeoRpcServerVersion` property
+* Kept Neo.Consensus.DBFT at 3.10.1 (3.11.3 depends on Neo.ConsoleService 3.11.3, which is unpublished on NuGet.org and not vendored in `deps/`)
+* Rejected `protocol.Hardforks.*` settings for hardforks after `HF_Huyao` (`HF_Iara`, `HF_Jackalope`); these hardforks are activated on-chain via the Policy contract's `activateHardfork` method
 
 ### Fixed
 

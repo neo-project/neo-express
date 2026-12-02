@@ -9,7 +9,9 @@
 // modifications are permitted.
 
 using FluentAssertions;
+using Neo.BlockchainToolkit;
 using NeoExpress;
+using System;
 using System.IO.Abstractions.TestingHelpers;
 using System.Linq;
 using Xunit;
@@ -27,6 +29,44 @@ namespace test.workflowvalidation;
 // other malformed content.
 public class ExpressChainManagerFactoryLoadValidationTests
 {
+    [Theory]
+    [InlineData("../outside")]
+    [InlineData("..\\outside")]
+    [InlineData("C:outside")]
+    public void rejects_unsafe_node_storage_names(string name)
+    {
+        var fileSystem = new MockFileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        chain.ConsensusNodes[0].Wallet.DefaultAccount!.ScriptHash = name;
+        var action = () => fileSystem.GetNodePath(chain.ConsensusNodes[0]);
+        action.Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void load_chain_validates_all_consensus_node_hashes()
+    {
+        var fileSystem = new MockFileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(4, null);
+        chain.ConsensusNodes[1].Wallet.DefaultAccount!.ScriptHash = "../outside";
+        var fileName = fileSystem.Path.Combine(fileSystem.AllDirectories.First(), FILENAME);
+        fileSystem.SaveChain(chain, fileName);
+
+        var action = () => new ExpressChainManagerFactory(fileSystem).LoadChain(fileName);
+        action.Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void load_chain_accepts_generated_consensus_node_hashes()
+    {
+        var fileSystem = new MockFileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(4, null);
+        var fileName = fileSystem.Path.Combine(fileSystem.AllDirectories.First(), FILENAME);
+        fileSystem.SaveChain(chain, fileName);
+
+        var (manager, _) = new ExpressChainManagerFactory(fileSystem).LoadChain(fileName);
+        manager.Chain.ConsensusNodes.Should().HaveCount(4);
+    }
+
     const string FILENAME = "default.neo-express";
 
     static ExpressChainManagerFactory CreateFactory(string json)

@@ -34,14 +34,14 @@ namespace Neo.BlockchainToolkit.Persistence
             return Convert.FromBase64String(result.AsString());
         }
 
-        internal static byte[]? GetProvenState(this RpcClient rpcClient, UInt256 rootHash, UInt160 scriptHash, ReadOnlySpan<byte> key)
+        internal static byte[]? GetProvenState(this RpcClient rpcClient, UInt256 rootHash, UInt160 scriptHash, int contractId, ReadOnlySpan<byte> key)
         {
             const int COR_E_KEYNOTFOUND = unchecked((int)0x80131577);
 
             try
             {
                 var result = rpcClient.GetProof(rootHash, scriptHash, key);
-                return Utility.VerifyProof(rootHash, result).value;
+                return Utility.VerifyProof(rootHash, result, contractId, key);
             }
             // GetProvenState has to match the semantics of IReadOnlyStore.TryGet
             // which returns null for invalid keys instead of throwing an exception.

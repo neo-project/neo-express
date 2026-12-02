@@ -43,7 +43,6 @@ namespace NeoExpress
             var leaf = account.ScriptHash;
             if (string.IsNullOrWhiteSpace(leaf) || leaf is "." or ".."
                 || leaf.IndexOfAny(new[] { '/', '\\', ':' }) >= 0
-                || leaf != fileSystem.Path.GetFileName(leaf)
                 || leaf.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0
                 || leaf.Any(char.IsControl))
                 throw new FormatException("Invalid consensus node script hash");

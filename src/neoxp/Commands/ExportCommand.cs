@@ -57,11 +57,7 @@ namespace NeoExpress.Commands
         internal void ExportNode(ProtocolSettings settings, ExpressConsensusNode node, string folder, string password, System.IO.TextWriter? warnings = null)
         {
             var name = node.Wallet.Name;
-            if (string.IsNullOrWhiteSpace(name) || name is "." or ".."
-                || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0
-                || name != fileSystem.Path.GetFileName(name)
-                || name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0
-                || name.Any(char.IsControl))
+            if (!name.IsSafePathSegment())
                 throw new FormatException("Invalid consensus node wallet name");
             var walletPath = fileSystem.Path.Combine(folder, $"{node.Wallet.Name}.wallet.json");
             var configPath = fileSystem.Path.Combine(folder, $"{node.Wallet.Name}.config.json");

@@ -41,10 +41,7 @@ namespace NeoExpress
 
             var account = node.Wallet.Accounts.Single(a => a.IsDefault);
             var leaf = account.ScriptHash;
-            if (string.IsNullOrWhiteSpace(leaf) || leaf is "." or ".."
-                || leaf.IndexOfAny(new[] { '/', '\\', ':' }) >= 0
-                || leaf.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0
-                || leaf.Any(char.IsControl))
+            if (!leaf.IsSafePathSegment())
                 throw new FormatException("Invalid consensus node script hash");
 
             var homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);

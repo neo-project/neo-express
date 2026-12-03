@@ -38,6 +38,7 @@ public class TestApplicationEngineHardforkTests
             Hardforks = DeployedContractFixture.Default.Hardforks
                 .SetItem(Hardfork.HF_Echidna, 10)
                 .SetItem(Hardfork.HF_Gorgon, 20)
+                .SetItem(Hardfork.HF_Huyao, 30)
         };
 
         using var preGorgon = Execute(script, settings, 15);
@@ -46,6 +47,33 @@ public class TestApplicationEngineHardforkTests
         using var gorgon = Execute(script, settings, 20);
         gorgon.State.Should().Be(VMState.FAULT);
         gorgon.FaultException.Should().BeOfType<InvalidCastException>();
+
+        using var huyao = Execute(script, settings, 30);
+        huyao.State.Should().Be(VMState.FAULT);
+        huyao.FaultException.Should().BeOfType<InvalidCastException>();
+    }
+
+    [Fact]
+    public void Test_engine_uses_the_next_block_when_no_block_is_persisting()
+    {
+        var script = CreateGorgonSensitiveScript();
+        var settings = DeployedContractFixture.Default with
+        {
+            Hardforks = DeployedContractFixture.Default.Hardforks
+                .SetItem(Hardfork.HF_Echidna, 0)
+                .SetItem(Hardfork.HF_Gorgon, 1)
+                .SetItem(Hardfork.HF_Huyao, 2)
+        };
+
+        using var store = new MemoryStore();
+        store.EnsureLedgerInitialized(settings);
+        using var snapshot = new StoreCache(store.GetSnapshot());
+        using var engine = new TestApplicationEngine(snapshot, settings: settings, fileSystem: new MockFileSystem());
+        engine.LoadScript(script);
+        engine.Execute();
+
+        engine.State.Should().Be(VMState.FAULT);
+        engine.FaultException.Should().BeOfType<InvalidCastException>();
     }
 
     [Fact]
@@ -57,6 +85,7 @@ public class TestApplicationEngineHardforkTests
             Hardforks = DeployedContractFixture.Default.Hardforks
                 .SetItem(Hardfork.HF_Echidna, 10)
                 .SetItem(Hardfork.HF_Gorgon, 20)
+                .SetItem(Hardfork.HF_Huyao, 30)
         };
 
         using var preGorgon = ExecuteTrace(script, settings, 15);

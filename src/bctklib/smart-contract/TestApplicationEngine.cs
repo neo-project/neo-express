@@ -156,11 +156,15 @@ namespace Neo.BlockchainToolkit.SmartContract
             this.fileSystem = fileSystem;
         }
 
-        static JumpTable SelectJumpTable(DataCache snapshot, Block? persistingBlock, ProtocolSettings settings)
+        internal static JumpTable SelectJumpTable(DataCache snapshot, Block? persistingBlock, ProtocolSettings settings)
         {
-            var index = persistingBlock?.Index ?? NativeContract.Ledger.CurrentIndex(snapshot);
-            if (settings.IsHardforkEnabled(Hardfork.HF_Gorgon, index))
+            // Match ApplicationEngine.Create: Huyao uses the current table, and a missing
+            // persisting block is priced and executed as the next block.
+            var index = GetPersistingIndex(persistingBlock, snapshot);
+            if (settings.IsHardforkEnabled(Hardfork.HF_Huyao, index))
                 return DefaultJumpTable;
+            if (settings.IsHardforkEnabled(Hardfork.HF_Gorgon, index))
+                return NotHuyaoJumpTable;
 
             return settings.IsHardforkEnabled(Hardfork.HF_Echidna, index)
                 ? NotGorgonJumpTable

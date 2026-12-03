@@ -7,9 +7,10 @@
     <Nullable>enable</Nullable>
     <TargetFramework>net11.0</TargetFramework>
     <NeoTestVersion>3.10.1</NeoTestVersion>
+    <NeoFrameworkVersion>3.11.3</NeoFrameworkVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Neo.SmartContract.Framework" Version="$(NeoTestVersion)" />
+    <PackageReference Include="Neo.SmartContract.Framework" Version="$(NeoFrameworkVersion)" />
     <PackageReference Include="Neo.BuildTasks" Version="$(NeoTestVersion)" PrivateAssets="all" />
   </ItemGroup>
 </Project>

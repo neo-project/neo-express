@@ -32,7 +32,7 @@ namespace Neo.BlockchainToolkit.SmartContract
                                       IReadOnlyDictionary<UInt160, (int Id, string Name)>? knownContracts = null,
                                       bool includeStorageSnapshots = true)
             : base(trigger, container, snapshot, persistingBlock, settings, gas, diagnostic,
-                  jumpTable ?? SelectJumpTable(snapshot, persistingBlock, settings))
+                  jumpTable ?? TestApplicationEngine.SelectJumpTable(snapshot, persistingBlock, settings))
         {
             this.traceDebugSink = traceDebugSink;
             this.knownContracts = knownContracts?.ToImmutableDictionary()
@@ -41,17 +41,6 @@ namespace Neo.BlockchainToolkit.SmartContract
 
             Log += OnLog;
             Notify += OnNotify;
-        }
-
-        static JumpTable SelectJumpTable(DataCache snapshot, Block? persistingBlock, ProtocolSettings settings)
-        {
-            var index = persistingBlock?.Index ?? NativeContract.Ledger.CurrentIndex(snapshot);
-            if (settings.IsHardforkEnabled(Hardfork.HF_Gorgon, index))
-                return DefaultJumpTable;
-
-            return settings.IsHardforkEnabled(Hardfork.HF_Echidna, index)
-                ? NotGorgonJumpTable
-                : NotEchidnaJumpTable;
         }
 
         protected override void Dispose(bool disposing)

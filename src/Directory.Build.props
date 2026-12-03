@@ -21,9 +21,9 @@
         <NeoVersion>3.11.3</NeoVersion>
         <!-- Neo module packages (neo-project/neo-modules). -->
         <NeoModuleVersion>3.11.3</NeoModuleVersion>
-        <!-- Neo.Consensus.DBFT (neo-project/neo-node). Pinned at 3.10.1 because 3.11.3 depends on Neo.ConsoleService 3.11.3,
-             which is unpublished on NuGet.org and not vendored in deps/; see changelog for the 3.10.1 release. -->
-        <NeoConsensusDbftVersion>3.10.1</NeoConsensusDbftVersion>
+        <!-- Neo.Consensus.DBFT (neo-project/neo-node). 3.11.3 depends on Neo.ConsoleService 3.11.3,
+             which is unpublished on NuGet.org and vendored in deps/. -->
+        <NeoConsensusDbftVersion>3.11.3</NeoConsensusDbftVersion>
         <!-- Neo.Plugins.RpcServer (neo-project/neo-node). Decoupled from NeoVersion so the RpcServer package
              can be tracked independently of the Neo core release cadence. -->
         <NeoRpcServerVersion>3.11.3</NeoRpcServerVersion>

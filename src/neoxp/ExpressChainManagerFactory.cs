@@ -151,6 +151,17 @@ namespace NeoExpress
                 throw new Exception("Invalid Signature Redeem Script. Was this neo-express file created before RC1?");
             }
 
+            foreach (var node in chain.ConsensusNodes)
+            {
+                var nodeAccount = node?.Wallet?.DefaultAccount
+                    ?? throw new FormatException("Consensus node missing default account");
+                var script = nodeAccount.Contract?.Script.HexToBytes()
+                    ?? throw new FormatException("Consensus node missing account contract");
+                var expectedHash = script.ToScriptHash();
+                if (nodeAccount.ScriptHash != expectedHash.ToAddress(chain.AddressVersion))
+                    throw new FormatException("Consensus node has an invalid script hash");
+            }
+
             return (new ExpressChainManager(fileSystem, chain, secondsPerBlock), path);
         }
     }

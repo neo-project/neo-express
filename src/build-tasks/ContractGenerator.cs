@@ -24,10 +24,16 @@ namespace Neo.BuildTasks
                 ? Regex.Replace(manifest.Name, "^.*\\.", string.Empty)
                 : contractNameOverride;
 
-            if (!IsValidTypeName(contractName) || contractName.Contains('.'))
+            if (!IsValidIdentifier(contractName))
             {
                 throw new Exception($"\"{contractName}\" is not a valid C# type name");
             }
+
+            if (@namespace == null || (@namespace.Length > 0 && !@namespace.Split('.').All(IsValidIdentifier)))
+                throw new FormatException("Invalid C# namespace");
+            if (manifestFile.Any(char.IsControl))
+                throw new FormatException("Invalid manifest file path");
+            var escapedManifestFile = manifestFile.Replace("\"", "\"\"");
 
             var builder = new IndentedStringBuilder();
 
@@ -53,13 +59,16 @@ namespace Neo.BuildTasks
 ");
             builder.AppendLine($"[System.ComponentModel.Description(@\"{manifestName}\")]");
             builder.AppendLine("#if !OMIT_TEST_HARNESS_ATTRIBUTES");
-            builder.AppendLine($"[NeoTestHarness.Contract(@\"{manifestName}\", @\"{manifestFile}\")]");
+            builder.AppendLine($"[NeoTestHarness.Contract(@\"{manifestName}\", @\"{escapedManifestFile}\")]");
             builder.AppendLine("#endif");
             builder.AppendLine($"interface {contractName} {{");
             builder.IncrementIndent();
             for (int i = 0; i < manifest.Methods.Count; i++)
             {
                 var method = manifest.Methods[i];
+                ValidateIdentifier(method.Name);
+                foreach (var parameter in method.Parameters)
+                    ValidateIdentifier(parameter.Name);
                 if (method.Name.StartsWith("_"))
                     continue;
 
@@ -75,6 +84,9 @@ namespace Neo.BuildTasks
                 for (int i = 0; i < manifest.Events.Count; i++)
                 {
                     var @event = manifest.Events[i];
+                    ValidateIdentifier(@event.Name);
+                    foreach (var parameter in @event.Parameters)
+                        ValidateIdentifier(parameter.Name);
                     builder.Append($"void {CreateEscapedIdentifier(@event.Name)}(");
                     builder.Append(string.Join(", ", @event.Parameters.Select(p => $"{ConvertParameterType(p.Type)} {CreateEscapedIdentifier(p.Name)}")));
                     builder.AppendLine($");");
@@ -93,6 +105,12 @@ namespace Neo.BuildTasks
             }
 
             return builder.ToString();
+        }
+
+        static void ValidateIdentifier(string value)
+        {
+            if (!IsValidIdentifier(value))
+                throw new FormatException($"Invalid C# identifier: {value}");
         }
 
         static string ConvertParameterType(string parameterType)

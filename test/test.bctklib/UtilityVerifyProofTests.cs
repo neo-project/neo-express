@@ -64,6 +64,12 @@ public class UtilityVerifyProofTests
         provenKey.Id.Should().Be(contractId);
         provenKey.Key.Span.ToArray().Should().Equal(key);
         provenValue.Should().Equal(value);
+
+        Neo.BlockchainToolkit.Utility.VerifyProof(root, proof, contractId, key).Should().Equal(value);
+        var wrongContract = () => Neo.BlockchainToolkit.Utility.VerifyProof(root, proof, contractId + 1, key);
+        wrongContract.Should().Throw<InvalidOperationException>();
+        var wrongKey = () => Neo.BlockchainToolkit.Utility.VerifyProof(root, proof, contractId, new byte[] { 0x01, 0x02, 0x04 });
+        wrongKey.Should().Throw<InvalidOperationException>();
     }
 
     // chain of truncation points: empty proof, length-only proof, varint

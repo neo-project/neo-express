@@ -56,6 +56,9 @@ namespace NeoExpress.Commands
         // Replacing two files is not atomic; backups are kept and reported if rollback fails.
         internal void ExportNode(ProtocolSettings settings, ExpressConsensusNode node, string folder, string password, System.IO.TextWriter? warnings = null)
         {
+            var name = node.Wallet.Name;
+            if (!name.IsSafePathSegment())
+                throw new FormatException("Invalid consensus node wallet name");
             var walletPath = fileSystem.Path.Combine(folder, $"{node.Wallet.Name}.wallet.json");
             var configPath = fileSystem.Path.Combine(folder, $"{node.Wallet.Name}.config.json");
             var walletTemp = TempPath(walletPath, "tmp");

@@ -271,7 +271,7 @@ namespace Neo.BlockchainToolkit.Persistence
             while (true)
             {
                 var found = await rpcClient.FindStatesAsync(rootHash, NativeContract.ContractManagement.Hash, prefix, from.AsMemory()).ConfigureAwait(false);
-                ValidateFoundStates(rootHash, found);
+                ValidateFoundStates(rootHash, NativeContract.ContractManagement.Id, found);
                 for (var i = 0; i < found.Results.Length; i++)
                 {
                     var (key, value) = found.Results[i];
@@ -303,7 +303,7 @@ namespace Neo.BlockchainToolkit.Persistence
             while (true)
             {
                 var found = await rpcClient.FindStatesAsync(rootHash, NativeContract.ContractManagement.Hash, prefix, from.AsMemory()).ConfigureAwait(false);
-                ValidateFoundStates(rootHash, found);
+                ValidateFoundStates(rootHash, NativeContract.ContractManagement.Id, found);
                 for (var i = 0; i < found.Results.Length; i++)
                 {
                     var (key, value) = found.Results[i];
@@ -328,25 +328,23 @@ namespace Neo.BlockchainToolkit.Persistence
             return contracts;
         }
 
-        internal static void ValidateFoundStates(UInt256 rootHash, RpcFoundStates foundStates)
+        internal static void ValidateFoundStates(UInt256 rootHash, int contractId, RpcFoundStates foundStates)
         {
             if (foundStates.Truncated && foundStates.Results.Length == 0)
                 throw new InvalidOperationException("State service returned an empty truncated page.");
 
             if (foundStates.Results.Length > 0)
             {
-                ValidateProof(rootHash, foundStates.FirstProof, foundStates.Results[0]);
+                ValidateProof(rootHash, contractId, foundStates.FirstProof, foundStates.Results[0]);
             }
             if (foundStates.Results.Length > 1)
             {
-                ValidateProof(rootHash, foundStates.LastProof, foundStates.Results[^1]);
+                ValidateProof(rootHash, contractId, foundStates.LastProof, foundStates.Results[^1]);
             }
 
-            static void ValidateProof(UInt256 rootHash, byte[]? proof, (byte[] key, byte[] value) result)
+            static void ValidateProof(UInt256 rootHash, int contractId, byte[]? proof, (byte[] key, byte[] value) result)
             {
-                var (storageKey, storageValue) = Utility.VerifyProof(rootHash, proof);
-                if (!result.key.AsSpan().SequenceEqual(storageKey.Key.Span))
-                    throw new Exception("Incorrect StorageKey");
+                var storageValue = Utility.VerifyProof(rootHash, proof, contractId, result.key);
                 if (!result.value.AsSpan().SequenceEqual(storageValue))
                     throw new Exception("Incorrect StorageItem");
             }
@@ -412,7 +410,7 @@ namespace Neo.BlockchainToolkit.Persistence
             }
 
             return GetStorage(contractHash, key,
-                () => rpcClient.GetProvenState(branchInfo.RootHash, contractHash, key.Span));
+                () => rpcClient.GetProvenState(branchInfo.RootHash, contractHash, contractId, key.Span));
         }
 
         byte[]? GetStorage(UInt160 contractHash, ReadOnlyMemory<byte> key, Func<byte[]?> getStorageFromService)
@@ -652,7 +650,7 @@ namespace Neo.BlockchainToolkit.Persistence
                     token.ThrowIfCancellationRequested();
                     InvokeDownloadCallback(callback, found);
                     token.ThrowIfCancellationRequested();
-                    if (WriteFoundStates(found, snapshot, ref from, ref count, loggerName))
+                    if (WriteFoundStates(contractHash, found, snapshot, ref from, ref count, loggerName))
                         break;
                 }
                 snapshot.Commit();
@@ -686,7 +684,7 @@ namespace Neo.BlockchainToolkit.Persistence
                     token.ThrowIfCancellationRequested();
                     var found = rpcClient.FindStates(branchInfo.RootHash, contractHash, prefixOwner.Memory.Span, from);
                     token.ThrowIfCancellationRequested();
-                    if (WriteFoundStates(found, snapshot, ref from, ref count, loggerName))
+                    if (WriteFoundStates(contractHash, found, snapshot, ref from, ref count, loggerName))
                         break;
                 }
                 snapshot.Commit();
@@ -740,9 +738,10 @@ namespace Neo.BlockchainToolkit.Persistence
             return next;
         }
 
-        bool WriteFoundStates(RpcFoundStates found, ICacheSnapshot snapshot, ref byte[] from, ref int count, string loggerName)
+        bool WriteFoundStates(UInt160 contractHash, RpcFoundStates found, ICacheSnapshot snapshot, ref byte[] from, ref int count, string loggerName)
         {
-            ValidateFoundStates(branchInfo.RootHash, found);
+            var contractId = contractMap.Single(pair => pair.Value.Equals(contractHash)).Key;
+            ValidateFoundStates(branchInfo.RootHash, contractId, found);
             count += found.Results.Length;
             if (logger.IsEnabled(loggerName) && found.Truncated)
             {

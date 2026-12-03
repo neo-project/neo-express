@@ -267,9 +267,11 @@ namespace NeoExpress.Node
             {
                 var proof = await stateAPI.GetProofAsync(stateRoot.RootHash, NativeContract.ContractManagement.Hash, key)
                     .ConfigureAwait(false);
-                var (_, value) = VerifyProof(stateRoot.RootHash, proof);
+                var value = VerifyProof(stateRoot.RootHash, proof, NativeContract.ContractManagement.Id, key);
                 var item = new StorageItem(value);
                 contractState = item.GetInteroperable<ContractState>();
+                if (contractState.Hash != _contractHash)
+                    throw new InvalidOperationException("Incorrect contract hash");
             }
             catch (RpcException ex) when (ex.HResult == COR_E_KEYNOTFOUND)
             {
@@ -296,11 +298,11 @@ namespace NeoExpress.Node
                 if (results.Count == 0)
                     break;
 
-                ValidateProof(stateRoot.RootHash, (JString)response["firstProof"]!, (JObject)results[0]!);
+                ValidateProof(stateRoot.RootHash, contractState.Id, (JString)response["firstProof"]!, (JObject)results[0]!);
 
                 if (results.Count > 1)
                 {
-                    ValidateProof(stateRoot.RootHash, (JString)response["lastProof"]!, (JObject)results[^1]!);
+                    ValidateProof(stateRoot.RootHash, contractState.Id, (JString)response["lastProof"]!, (JObject)results[^1]!);
                 }
 
                 states.AddRange(results.Select(j => (
@@ -316,14 +318,11 @@ namespace NeoExpress.Node
 
             return (contractState, states);
 
-            static void ValidateProof(UInt256 rootHash, JString proof, JObject result)
+            static void ValidateProof(UInt256 rootHash, int contractId, JString proof, JObject result)
             {
                 var proofBytes = Convert.FromBase64String(proof.AsString());
-                var (provenKey, provenItem) = VerifyProof(rootHash, proofBytes);
-
                 var key = Convert.FromBase64String(result["key"]!.AsString());
-                if (!provenKey.Key.Span.SequenceEqual(key))
-                    throw new Exception("Incorrect StorageKey");
+                var provenItem = VerifyProof(rootHash, proofBytes, contractId, key);
 
                 var value = Convert.FromBase64String(result["value"]!.AsString());
                 if (!provenItem.AsSpan().SequenceEqual(value))

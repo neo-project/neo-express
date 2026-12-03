@@ -64,5 +64,51 @@ namespace build_tasks
             var manifest = new NeoManifest() { Name = "ValidTypeName" };
             Assert.ThrowsAny<Exception>(() => ContractGenerator.GenerateContractInterface(manifest, "", "Dotted.Type.Name", ""));
         }
+
+        [Theory]
+        [InlineData("Bad-Name")]
+        [InlineData("Bad+Name")]
+        public void rejects_invalid_contract_identifier(string name)
+        {
+            var manifest = new NeoManifest { Name = "ValidTypeName" };
+            Assert.Throws<Exception>(() => ContractGenerator.GenerateContractInterface(manifest, "file", name, ""));
+        }
+
+        [Fact]
+        public void rejects_invalid_abi_identifiers()
+        {
+            var manifest = new NeoManifest
+            {
+                Name = "ContractName",
+                Methods = new[] { new NeoManifest.Method { Name = "bad-name", ReturnType = "Void" } }
+            };
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file", "", ""));
+
+            manifest.Methods = new[] { new NeoManifest.Method
+            {
+                Name = "method", ReturnType = "Void", Parameters = new[] { ("bad-name", "Integer") }
+            } };
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file", "", ""));
+
+            manifest.Methods = Array.Empty<NeoManifest.Method>();
+            manifest.Events = new[] { new NeoManifest.Event { Name = "bad-name" } };
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file", "", ""));
+
+            manifest.Events = new[] { new NeoManifest.Event
+            {
+                Name = "eventName", Parameters = new[] { ("bad-name", "Integer") }
+            } };
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file", "", ""));
+        }
+
+        [Fact]
+        public void validates_namespace_and_escapes_manifest_path()
+        {
+            var manifest = new NeoManifest { Name = "ContractName" };
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file", "", "bad-name"));
+            Assert.Throws<FormatException>(() => ContractGenerator.GenerateContractInterface(manifest, "file\nname", "", ""));
+            var code = ContractGenerator.GenerateContractInterface(manifest, "file\"name", "", "Valid.Namespace");
+            Assert.Contains("file\"\"name", code);
+        }
     }
 }

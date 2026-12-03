@@ -40,12 +40,15 @@ namespace NeoExpress
             ArgumentNullException.ThrowIfNull(node.Wallet);
 
             var account = node.Wallet.Accounts.Single(a => a.IsDefault);
+            var leaf = account.ScriptHash;
+            if (!leaf.IsSafePathSegment())
+                throw new FormatException("Invalid consensus node script hash");
 
             var homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
-            var expressBlockchainDir = fileSystem.Path.Combine(homeDir, ".neo-express", "blockchain-nodes", account.ScriptHash);
+            var expressBlockchainDir = fileSystem.Path.Combine(homeDir, ".neo-express", "blockchain-nodes", leaf);
 
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-            var expressOldBlockchainDir = fileSystem.Path.Combine(appData, "Neo-Express", "blockchain-nodes", account.ScriptHash);
+            var expressOldBlockchainDir = fileSystem.Path.Combine(appData, "Neo-Express", "blockchain-nodes", leaf);
 
             if (fileSystem.Directory.Exists(expressOldBlockchainDir))
                 return expressOldBlockchainDir;

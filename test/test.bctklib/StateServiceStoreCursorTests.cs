@@ -34,7 +34,7 @@ namespace test.bctklib
                 (Neo.Json.JObject)Neo.Json.JToken.Parse("{\"truncated\":true,\"results\":[]}")!);
 
             Assert.Throws<InvalidOperationException>(
-                () => StateServiceStore.ValidateFoundStates(Neo.UInt256.Zero, found));
+                () => StateServiceStore.ValidateFoundStates(Neo.UInt256.Zero, 0, found));
         }
 
         [Fact]
@@ -43,7 +43,7 @@ namespace test.bctklib
             var found = Neo.Network.RPC.Models.RpcFoundStates.FromJson(
                 (Neo.Json.JObject)Neo.Json.JToken.Parse("{\"truncated\":false,\"results\":[]}")!);
 
-            var act = () => StateServiceStore.ValidateFoundStates(Neo.UInt256.Zero, found);
+            var act = () => StateServiceStore.ValidateFoundStates(Neo.UInt256.Zero, 0, found);
             act.Should().NotThrow();
         }
 

@@ -23,6 +23,28 @@ namespace test.workflowvalidation;
 
 public class ExportCommandTests
 {
+    [Theory]
+    [InlineData("../outside")]
+    [InlineData("..\\outside")]
+    [InlineData("C:outside")]
+    public void rejects_wallet_names_that_are_not_file_names(string name)
+    {
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        var node = chain.ConsensusNodes[0];
+        node.Wallet.Name = name;
+        var directory = NewDirectory();
+        try
+        {
+            var action = () => NewCommand().ExportNode(chain.GetProtocolSettings(), node, directory, "pw");
+            action.Should().Throw<FormatException>();
+            Directory.EnumerateFiles(directory).Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
     static string NewDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"neo-export-{Guid.NewGuid():N}");

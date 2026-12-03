@@ -83,5 +83,13 @@ namespace Neo.BlockchainToolkit
                 throw new Exception("Verification failed", ex);
             }
         }
+
+        public static byte[] VerifyProof(UInt256 rootHash, byte[]? proof, int contractId, ReadOnlySpan<byte> expectedKey)
+        {
+            var (storageKey, value) = VerifyProof(rootHash, proof);
+            if (storageKey.Id != contractId || !storageKey.Key.Span.SequenceEqual(expectedKey))
+                throw new InvalidOperationException("Incorrect StorageKey");
+            return value;
+        }
     }
 }

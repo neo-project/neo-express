@@ -191,10 +191,13 @@ namespace Neo.BlockchainToolkit.Plugins
 
         static JObject? BlockLogToJson(Block block, IReadOnlyList<ApplicationExecuted> executions)
         {
+            // The block log holds the block-level (OnPersist/PostPersist) executions, as
+            // in the ApplicationLogs plugin and ExpressPersistencePlugin; transaction
+            // executions are logged under their own hash by TxLogToJson.
             var executionsJson = new JArray();
             foreach (var execution in executions)
             {
-                if (execution.Transaction is null)
+                if (execution.Transaction is not null)
                     continue;
                 executionsJson.Add(ApplicationExecutedToJson(execution));
             }

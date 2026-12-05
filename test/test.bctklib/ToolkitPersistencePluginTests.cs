@@ -10,12 +10,16 @@
 
 using FluentAssertions;
 using Neo;
+using Neo.BlockchainToolkit;
 using Neo.BlockchainToolkit.Persistence;
 using Neo.BlockchainToolkit.Plugins;
+using Neo.Cryptography;
 using Neo.Extensions;
 using Neo.IO;
+using Neo.Ledger;
 using Neo.Network.P2P.Payloads;
 using Neo.Persistence;
+using Neo.Persistence.Providers;
 using Neo.SmartContract;
 using Neo.VM;
 using RocksDbSharp;
@@ -24,6 +28,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using NeoArray = Neo.VM.Types.Array;
 
@@ -140,6 +145,92 @@ namespace test.bctklib
                 .ToList();
 
             hashes.Should().Equal(new[] { ContractB, ContractA });
+        }
+
+        // OnCommitting must key notifications by the transaction's position in
+        // block.Transactions, as ExpressPersistencePlugin does since #916/#971. The
+        // executions list also holds the block-level (null-transaction) executions, so
+        // its position is off by one; FAULT transactions still occupy a block position.
+        [Fact(Timeout = RocksDbTimeout)]
+        public void OnCommitting_stores_the_block_local_transaction_index()
+        {
+            TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+            using var path = new CleanupPath();
+            using var db = RocksDbUtility.OpenDb(path);
+            using var plugin = new ToolkitPersistencePlugin(db);
+
+            var faultTx = MakeTx(1); // transaction #0 of the block
+            var tx1 = MakeTx(2);     // transaction #1
+            var tx2 = MakeTx(3);     // transaction #2
+            var block = new Block
+            {
+                Header = new Header
+                {
+                    Index = 7,
+                    PrevHash = UInt256.Zero,
+                    MerkleRoot = MerkleTree.ComputeRoot(Array.Empty<UInt256>()),
+                    NextConsensus = UInt160.Zero,
+                    Witness = Witness.Empty,
+                },
+                Transactions = new[] { faultTx, tx1, tx2 },
+            };
+            var executions = new[]
+            {
+                MakeAppExec(null, fault: false, notifCount: 0), // OnPersist
+                MakeAppExec(faultTx, fault: true, notifCount: 1),
+                MakeAppExec(tx1, fault: false, notifCount: 1),
+                MakeAppExec(tx2, fault: false, notifCount: 2),
+                MakeAppExec(null, fault: false, notifCount: 0), // PostPersist
+            };
+
+            Invoke(plugin, "OnCommitting", null, block, null, executions);
+            Invoke(plugin, "OnCommitted", null, block);
+
+            var notifications = plugin.GetNotifications(SeekDirection.Forward).ToList();
+            notifications.Select(n => (n.BlockIndex, n.TxIndex, n.NotificationIndex)).Should().Equal(
+                (7u, (ushort)1, (ushort)0),
+                (7u, (ushort)2, (ushort)0),
+                (7u, (ushort)2, (ushort)1));
+            notifications.Select(n => n.Notification.InventoryHash)
+                .Should().Equal(tx1.Hash, tx2.Hash, tx2.Hash);
+        }
+
+        static void Invoke(ToolkitPersistencePlugin plugin, string name, params object?[] args)
+            => (typeof(ToolkitPersistencePlugin).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException($"{name} not found")).Invoke(plugin, args);
+
+        static Transaction MakeTx(uint nonce) => new()
+        {
+            Nonce = nonce,
+            ValidUntilBlock = 100,
+            Signers = new[] { new Signer { Account = UInt160.Zero, Scopes = WitnessScope.None } },
+            Attributes = Array.Empty<TransactionAttribute>(),
+            Script = new byte[] { (byte)OpCode.RET },
+            Witnesses = Array.Empty<Witness>(),
+        };
+
+        // ApplicationExecuted only has an internal ctor over a real engine; run a
+        // RET or THROW script and attach notifications through the engine's private list.
+        static Blockchain.ApplicationExecuted MakeAppExec(Transaction? tx, bool fault, int notifCount)
+        {
+            var settings = DeployedContractFixture.Default;
+            using var store = new MemoryStore();
+            store.EnsureLedgerInitialized(settings);
+            using var snapshot = new StoreCache(store.GetSnapshot());
+            using var engine = ApplicationEngine.Create(TriggerType.Application, tx, snapshot, null, settings, 2_000_000_000L);
+            engine.LoadScript(new[] { (byte)(fault ? OpCode.THROW : OpCode.RET) });
+            engine.Execute();
+            engine.State.Should().Be(fault ? VMState.FAULT : VMState.HALT);
+
+            var notifications = Enumerable.Range(0, notifCount)
+                .Select(_ => new NotifyEventArgs(tx, ContractA, "Transfer", new NeoArray()))
+                .ToList();
+            (typeof(ApplicationEngine).GetField("notifications", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException("notifications field not found")).SetValue(engine, notifications);
+
+            return (Blockchain.ApplicationExecuted)Activator.CreateInstance(
+                typeof(Blockchain.ApplicationExecuted), BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new object?[] { engine }, null)!;
         }
     }
 }

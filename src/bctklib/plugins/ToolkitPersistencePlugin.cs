@@ -121,6 +121,10 @@ namespace Neo.BlockchainToolkit.Plugins
                 notificationIndex.AsSpan(0, sizeof(uint)),
                 block.Index);
 
+            // executions also holds the block-level (null Transaction) executions, so the
+            // list position is not the transaction's index within the block. Count
+            // transactions instead, FAULT ones included, as ExpressPersistencePlugin does.
+            var blockTxIndex = 0;
             for (int i = 0; i < executions.Count; i++)
             {
                 ApplicationExecuted appExec = executions[i];
@@ -133,12 +137,14 @@ namespace Neo.BlockchainToolkit.Plugins
                     Neo.Utility.StrictUTF8.GetBytes(txJson.ToString()),
                     appLogsFamily);
 
+                BinaryPrimitives.WriteUInt16BigEndian(notificationIndex.AsSpan(sizeof(uint), sizeof(ushort)), (ushort)blockTxIndex);
+                blockTxIndex++;
+
                 if (appExec.VMState != VMState.FAULT)
                 {
                     if (appExec.Notifications.Length > ushort.MaxValue)
                         throw new Exception("appExec.Notifications too big");
 
-                    BinaryPrimitives.WriteUInt16BigEndian(notificationIndex.AsSpan(sizeof(uint), sizeof(ushort)), (ushort)i);
 
                     for (int j = 0; j < appExec.Notifications.Length; j++)
                     {

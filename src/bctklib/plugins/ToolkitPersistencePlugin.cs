@@ -121,6 +121,10 @@ namespace Neo.BlockchainToolkit.Plugins
                 notificationIndex.AsSpan(0, sizeof(uint)),
                 block.Index);
 
+            // Block-level (OnPersist/PostPersist) executions go to the block log, keyed by
+            // block hash; transaction executions go to their own log, keyed by tx hash.
+            var blockExecutions = new List<ApplicationExecuted>();
+
             // executions also holds the block-level (null Transaction) executions, so the
             // list position is not the transaction's index within the block. Count
             // transactions instead, FAULT ones included, as ExpressPersistencePlugin does.
@@ -129,7 +133,10 @@ namespace Neo.BlockchainToolkit.Plugins
             {
                 ApplicationExecuted appExec = executions[i];
                 if (appExec.Transaction is null)
+                {
+                    blockExecutions.Add(appExec);
                     continue;
+                }
 
                 var txJson = TxLogToJson(appExec);
                 writeBatch.Put(
@@ -157,7 +164,7 @@ namespace Neo.BlockchainToolkit.Plugins
                 }
             }
 
-            var blockJson = BlockLogToJson(block, executions);
+            var blockJson = BlockLogToJson(block, blockExecutions);
             if (blockJson is not null)
             {
                 writeBatch.Put(
@@ -195,22 +202,15 @@ namespace Neo.BlockchainToolkit.Plugins
             };
         }
 
-        static JObject? BlockLogToJson(Block block, IReadOnlyList<ApplicationExecuted> executions)
+        static JObject? BlockLogToJson(Block block, IReadOnlyList<ApplicationExecuted> blockExecutions)
         {
-            var executionsJson = new JArray();
-            foreach (var execution in executions)
-            {
-                if (execution.Transaction is null)
-                    continue;
-                executionsJson.Add(ApplicationExecutedToJson(execution));
-            }
-            if (executionsJson.Count == 0)
+            if (blockExecutions.Count == 0)
                 return null;
 
             return new JObject()
             {
                 ["blockhash"] = $"{block.Hash}",
-                ["executions"] = executionsJson
+                ["executions"] = new JArray(blockExecutions.Select(ApplicationExecutedToJson))
             };
         }
 

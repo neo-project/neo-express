@@ -204,8 +204,6 @@ namespace Neo.BlockchainToolkit.Plugins
 
         static JObject? BlockLogToJson(Block block, IReadOnlyList<ApplicationExecuted> blockExecutions)
         {
-            Debug.Assert(blockExecutions.All(e => e.Transaction is null));
-
             if (blockExecutions.Count == 0)
                 return null;
 

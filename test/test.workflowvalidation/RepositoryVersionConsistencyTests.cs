@@ -28,25 +28,27 @@ public class RepositoryVersionConsistencyTests
         ReadPropertyVersion(repositoryRoot, "samples/test/contract-test.csproj", "NeoTestVersion")
             .Should().Be(releaseVersion);
 
+        const string neoVersion = "3.11.3";
+
         ReadToolVersion(repositoryRoot, "samples/.config/dotnet-tools.json", "neo.express")
             .Should().Be(releaseVersion);
         ReadToolVersion(repositoryRoot, "samples/.config/dotnet-tools.json", "neo.compiler.csharp")
-            .Should().Be(releaseVersion);
+            .Should().Be(neoVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/.config/dotnet-tools.json", "neo.express")
             .Should().Be(releaseVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/.config/dotnet-tools.json", "neo.compiler.csharp")
-            .Should().Be(releaseVersion);
+            .Should().Be(neoVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/.config/dotnet-tools.json", "neo.express")
             .Should().Be(releaseVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/.config/dotnet-tools.json", "neo.compiler.csharp")
-            .Should().Be(releaseVersion);
+            .Should().Be(neoVersion);
 
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/src/$_CLASSNAME_$.csproj.template.txt", "Neo.SmartContract.Framework")
-            .Should().Be(releaseVersion);
+            .Should().Be(neoVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/src/$_CLASSNAME_$.csproj.template.txt", "Neo.BuildTasks")
             .Should().Be(releaseVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/Sample/SampleContract.csproj", "Neo.SmartContract.Framework")
-            .Should().Be(releaseVersion);
+            .Should().Be(neoVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/Sample/SampleContract.csproj", "Neo.BuildTasks")
             .Should().Be(releaseVersion);
     }

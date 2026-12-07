@@ -33,8 +33,7 @@ public class Neo310SettingsTests
         neoVersion.Should().StartWith("3.11.");
         neoModuleVersion.Should().StartWith("3.11.");
         neoRpcServerVersion.Should().StartWith("3.11.");
-        // Neo.ConsoleService 3.11.x is not published yet, so DBFT stays on the 3.10 line.
-        neoConsensusDbftVersion.Should().StartWith("3.10.");
+        neoConsensusDbftVersion.Should().StartWith("3.11.");
     }
 
     [Fact]

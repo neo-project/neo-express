@@ -6,7 +6,7 @@
     <NeoExpressBatchInputFile>../default.neo-express</NeoExpressBatchInputFile>
     <Nullable>enable</Nullable>
     <TargetFramework>net11.0</TargetFramework>
-    <NeoTestVersion>3.11.3</NeoTestVersion>
+    <NeoTestVersion>3.10.1</NeoTestVersion>
     <NeoFrameworkVersion>3.11.3</NeoFrameworkVersion>
   </PropertyGroup>
   <ItemGroup>

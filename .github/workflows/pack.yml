@@ -1,14 +1,10 @@
 # Branch protection requires a status check named "pack / pack".
-# GitHub names a check "{workflow name} / {job name}", so both stay "pack".
+# GitHub names a check "{workflow name} / {job name}". A second trigger
+# appends the event, which reports "pack / pack (pull_request)" instead.
 name: pack
 
 on:
   pull_request:
-    branches:
-      - master
-      - development
-      - release/*
-  push:
     branches:
       - master
       - development

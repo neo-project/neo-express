@@ -86,6 +86,34 @@ namespace test.bctklib
             act.Should().NotThrow().Subject.Should().BeEmpty();
         }
 
+        // transfernotifyindex is the transaction's position in the block, as in
+        // ExpressPersistencePlugin/ExpressRpcServerPlugin (#971), not the notification's
+        // position within its transaction.
+        [Fact]
+        public void GetNep17Transfers_reports_the_transaction_index_as_transfer_notify_index()
+        {
+            using var snapshot = new StoreCache(store.GetSnapshot());
+
+            var fromBytes = Enumerable.Range(1, UInt160.Length).Select(i => (byte)i).ToArray();
+            var toBytes = fromBytes.Reverse().ToArray();
+            var from = new UInt160(fromBytes);
+            var transfer = new NotificationRecord(
+                NativeContract.NEO.Hash,
+                "Transfer",
+                new NeoArray { fromBytes, toBytes, 1 },
+                Neo.Network.P2P.Payloads.InventoryType.TX,
+                UInt256.Zero);
+            var provider = new StubNotificationsProvider(
+                new NotificationInfo(0, 2, 0, transfer),
+                new NotificationInfo(0, 3, 1, transfer));
+
+            var transfers = ToolkitRpcServer
+                .GetNep17Transfers(snapshot, provider, from, 0, ulong.MaxValue)
+                .ToList();
+
+            transfers.Select(t => t.TransferNotifyIndex).Should().Equal((ushort)2, (ushort)3);
+        }
+
         sealed class StubNotificationsProvider : INotificationsProvider
         {
             readonly NotificationInfo[] notifications;

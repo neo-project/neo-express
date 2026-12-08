@@ -236,7 +236,7 @@ namespace Neo.BlockchainToolkit.Plugins
                 .ToHashSet();
             var notifications = notificationProvider.GetNotifications(SeekDirection.Forward, contracts, TRANSFER);
 
-            foreach (var (blockIndex, txIndex, notIndex, notification) in notifications)
+            foreach (var (blockIndex, txIndex, _, notification) in notifications)
             {
                 var header = NativeContract.Ledger.GetHeader(snapshot, blockIndex);
                 if (startTime > header.Timestamp || header.Timestamp > endTime)
@@ -266,7 +266,7 @@ namespace Neo.BlockchainToolkit.Plugins
                     : default;
 
                 yield return new TransferRecord(
-                    header.Timestamp, asset, from, to, amount, header.Index, notIndex, notification.InventoryHash, tokenId);
+                    header.Timestamp, asset, from, to, amount, header.Index, txIndex, notification.InventoryHash, tokenId);
             }
         }
 

@@ -66,7 +66,7 @@ test("storage starter stays the default C# scaffold", () => {
   const sourceText = readFileSync(source, "utf8");
   assert.match(sourceText, /ChangeNumber/);
   const toolsJson = JSON.parse(readFileSync(tools, "utf8"));
-  assert.equal(toolsJson.tools["neo.express"].version, "3.10.1");
+  assert.equal(toolsJson.tools["neo.express"].version, "3.11.3");
   assert.equal(toolsJson.tools["neo.compiler.csharp"].version, "3.11.3");
   const csprojText = readFileSync(csproj, "utf8");
   assert.match(csprojText, /Neo\.BuildTasks/);

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 export const SMART_CONTRACT_TEMPLATE_PACKAGE = "Neo.SmartContract.Template";
-export const SMART_CONTRACT_TEMPLATE_VERSION = "3.10.1";
+export const SMART_CONTRACT_TEMPLATE_VERSION = "3.11.3";
 
 let templateInstalled = false;
 

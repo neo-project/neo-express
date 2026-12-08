@@ -35,7 +35,7 @@ compile and drops `<name>.nef`, `<name>.manifest.json` and `<name>.nefdbgnfo` un
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Neo.SmartContract.Framework" Version="3.11.3" />
-    <PackageReference Include="Neo.BuildTasks" Version="3.10.1" PrivateAssets="all" />
+    <PackageReference Include="Neo.BuildTasks" Version="3.11.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -91,9 +91,9 @@ project ([`samples/test/contract-test.csproj`](../samples/test/contract-test.csp
 </ItemGroup>
 <ItemGroup>
   <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-  <PackageReference Include="Neo.Assertions" Version="3.10.1" />
-  <PackageReference Include="Neo.BuildTasks" Version="3.10.1" PrivateAssets="all" />
-  <PackageReference Include="Neo.Test.Harness" Version="3.10.1" />
+  <PackageReference Include="Neo.Assertions" Version="3.11.3" />
+  <PackageReference Include="Neo.BuildTasks" Version="3.11.3" PrivateAssets="all" />
+  <PackageReference Include="Neo.Test.Harness" Version="3.11.3" />
   <PackageReference Include="xunit" Version="2.9.3" />
   <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
 </ItemGroup>

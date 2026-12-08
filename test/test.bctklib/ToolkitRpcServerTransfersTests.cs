@@ -114,16 +114,49 @@ namespace test.bctklib
             transfers.Select(t => t.TransferNotifyIndex).Should().Equal((ushort)2, (ushort)3);
         }
 
+        // Two Transfer events in one transaction, preceded by a non-Transfer event: the
+        // notification index is 0/1/2 within the transaction, but both transfers report
+        // the transaction's block position.
+        [Fact]
+        public void GetNep17Transfers_reports_the_same_transaction_index_for_two_transfers_in_one_transaction()
+        {
+            using var snapshot = new StoreCache(store.GetSnapshot());
+
+            var fromBytes = Enumerable.Range(1, UInt160.Length).Select(i => (byte)i).ToArray();
+            var toBytes = fromBytes.Reverse().ToArray();
+            var from = new UInt160(fromBytes);
+            NotificationRecord Notification(string eventName, int amount) => new(
+                NativeContract.NEO.Hash,
+                eventName,
+                new NeoArray { fromBytes, toBytes, amount },
+                Neo.Network.P2P.Payloads.InventoryType.TX,
+                UInt256.Zero);
+            var provider = new StubNotificationsProvider(
+                new NotificationInfo(0, 1, 0, Notification("Approval", 9)),
+                new NotificationInfo(0, 1, 1, Notification("Transfer", 1)),
+                new NotificationInfo(0, 1, 2, Notification("Transfer", 2)),
+                new NotificationInfo(0, 2, 0, Notification("Transfer", 3)));
+
+            var transfers = ToolkitRpcServer
+                .GetNep17Transfers(snapshot, provider, from, 0, ulong.MaxValue)
+                .ToList();
+
+            transfers.Select(t => (int)t.Amount).Should().Equal(1, 2, 3);
+            transfers.Select(t => t.TransferNotifyIndex).Should().Equal((ushort)1, (ushort)1, (ushort)2);
+        }
+
         sealed class StubNotificationsProvider : INotificationsProvider
         {
             readonly NotificationInfo[] notifications;
 
             public StubNotificationsProvider(params NotificationInfo[] notifications) => this.notifications = notifications;
 
+            // filters by event name like ToolkitPersistencePlugin.GetNotifications
             public IEnumerable<NotificationInfo> GetNotifications(
                 SeekDirection direction = SeekDirection.Forward,
                 IReadOnlySet<UInt160>? contracts = null,
-                IReadOnlySet<string>? eventNames = null) => notifications;
+                IReadOnlySet<string>? eventNames = null) => notifications.Where(n => eventNames is null
+                    || eventNames.Any(name => name.Equals(n.Notification.EventName, StringComparison.OrdinalIgnoreCase)));
         }
     }
 }

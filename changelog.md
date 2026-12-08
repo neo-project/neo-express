@@ -15,6 +15,8 @@ may not exactly match a publicly released version.
 
 ## Unreleased
 
+## [3.11.3] - 2026-12-08
+
 ### Added
 
 * NeoDebug — a Debug Adapter Protocol tool for replaying `.neo-trace` files and live-debugging contracts in a fresh in-process chain

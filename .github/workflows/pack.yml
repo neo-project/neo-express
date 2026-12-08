@@ -1,0 +1,41 @@
+# Branch protection requires a status check named "pack / pack".
+# GitHub names a check "{workflow name} / {job name}", so both stay "pack".
+name: pack
+
+on:
+  pull_request:
+    branches:
+      - master
+      - development
+      - release/*
+  push:
+    branches:
+      - master
+      - development
+      - release/*
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    name: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Nerdbank.GitVersioning
+        uses: dotnet/nbgv@v0.5.2
+
+      - name: Pack
+        run: dotnet pack neo-express.sln --configuration Release --output ./out --verbosity normal

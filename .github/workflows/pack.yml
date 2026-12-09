@@ -1,0 +1,18 @@
+# Branch protection requires the status check "pack / pack".
+# A reusable workflow reports "{caller job id} / {called job id}".
+name: pack
+
+on:
+  pull_request:
+    branches:
+      - master
+      - development
+      - release/*
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    uses: ./.github/workflows/pack-run.yml

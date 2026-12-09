@@ -21,36 +21,40 @@ public class RepositoryVersionConsistencyTests
     public void Repository_assets_use_current_version()
     {
         var repositoryRoot = FindRepositoryRoot(AppContext.BaseDirectory);
-        var releaseVersion = ReadReleaseVersion(repositoryRoot);
+        ReadReleaseVersion(repositoryRoot).Should().Be("3.11.3");
 
-        ReadPropertyVersion(repositoryRoot, "samples/src/contract.csproj", "NeoTestVersion")
-            .Should().Be(releaseVersion);
-        ReadPropertyVersion(repositoryRoot, "samples/test/contract-test.csproj", "NeoTestVersion")
-            .Should().Be(releaseVersion);
-
+        // These packages are produced by this repository and are not on NuGet.org until
+        // the release workflow publishes them. Scaffolds keep the last published version
+        // so tool restore and the starter tests can run before that publish.
+        const string publishedExpressVersion = "3.10.1";
         const string neoVersion = "3.11.3";
 
+        ReadPropertyVersion(repositoryRoot, "samples/src/contract.csproj", "NeoTestVersion")
+            .Should().Be(publishedExpressVersion);
+        ReadPropertyVersion(repositoryRoot, "samples/test/contract-test.csproj", "NeoTestVersion")
+            .Should().Be(publishedExpressVersion);
+
         ReadToolVersion(repositoryRoot, "samples/.config/dotnet-tools.json", "neo.express")
-            .Should().Be(releaseVersion);
+            .Should().Be(publishedExpressVersion);
         ReadToolVersion(repositoryRoot, "samples/.config/dotnet-tools.json", "neo.compiler.csharp")
             .Should().Be(neoVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/.config/dotnet-tools.json", "neo.express")
-            .Should().Be(releaseVersion);
+            .Should().Be(publishedExpressVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/.config/dotnet-tools.json", "neo.compiler.csharp")
             .Should().Be(neoVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/.config/dotnet-tools.json", "neo.express")
-            .Should().Be(releaseVersion);
+            .Should().Be(publishedExpressVersion);
         ReadToolVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/.config/dotnet-tools.json", "neo.compiler.csharp")
             .Should().Be(neoVersion);
 
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/src/$_CLASSNAME_$.csproj.template.txt", "Neo.SmartContract.Framework")
             .Should().Be(neoVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/resources/new-contract/csharp/src/$_CLASSNAME_$.csproj.template.txt", "Neo.BuildTasks")
-            .Should().Be(releaseVersion);
+            .Should().Be(publishedExpressVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/Sample/SampleContract.csproj", "Neo.SmartContract.Framework")
             .Should().Be(neoVersion);
         ReadPackageVersion(repositoryRoot, "extentions/neo3-visual-tracker/sample-workspaces/sample-workspace/Sample/SampleContract.csproj", "Neo.BuildTasks")
-            .Should().Be(releaseVersion);
+            .Should().Be(publishedExpressVersion);
     }
 
     private static string FindRepositoryRoot(string startPath)

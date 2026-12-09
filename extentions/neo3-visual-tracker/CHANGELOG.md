@@ -6,6 +6,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## Unreleased
 
+## [3.11.3] - 2026-12-08
+
+### Changed
+
+* Update Neo Express to 3.11.3 for Neo 3.11.3 compatibility
+
 ## [3.10.1] - 2026-07-09
 
 ### Changed

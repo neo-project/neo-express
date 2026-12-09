@@ -1,0 +1,22 @@
+name: Pack solution
+
+on:
+  workflow_call:
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Pack
+        run: dotnet pack neo-express.sln --configuration Release --output ./out --verbosity normal

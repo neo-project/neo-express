@@ -285,36 +285,41 @@ namespace NeoExpress
             using var scriptBuilder = new ScriptBuilder();
             scriptBuilder.EmitDynamicCall(scriptHash, operation, @params);
             return scriptBuilder.ToArray();
+        }
 
-            static ContractParameter ConvertArg(string arg, ContractParameterParser parser)
+        internal static ContractParameter ConvertArg(string arg, ContractParameterParser parser)
+        {
+            if (bool.TryParse(arg, out var boolArg))
             {
-                if (bool.TryParse(arg, out var boolArg))
+                return new ContractParameter()
                 {
-                    return new ContractParameter()
-                    {
-                        Type = ContractParameterType.Boolean,
-                        Value = boolArg
-                    };
-                }
+                    Type = ContractParameterType.Boolean,
+                    Value = boolArg
+                };
+            }
 
-                if (long.TryParse(arg, out var longArg))
+            if (long.TryParse(arg, out var longArg))
+            {
+                return new ContractParameter()
                 {
-                    return new ContractParameter()
-                    {
-                        Type = ContractParameterType.Integer,
-                        Value = new BigInteger(longArg)
-                    };
-                }
+                    Type = ContractParameterType.Integer,
+                    Value = new BigInteger(longArg)
+                };
+            }
 
+            // Newtonsoft reads a bare 0x-prefixed value as a hex integer literal, so a hex
+            // argument would become an Integer instead of a ByteArray. Leave those to the
+            // string parser, which treats 0x-prefixed hex as bytes.
+            if (!arg.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            {
                 try
                 {
                     return parser.ParseParameter(JToken.Parse(arg));
                 }
-                catch
-                {
-                    return parser.ParseParameter(arg);
-                }
+                catch { }
             }
+
+            return parser.ParseParameter(arg);
         }
 
         public async Task ContractInvokeAsync(Script script, string accountName, string password, WitnessScope witnessScope, decimal additionalGas = 0m)

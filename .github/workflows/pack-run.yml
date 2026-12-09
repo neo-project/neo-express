@@ -18,8 +18,5 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - name: Nerdbank.GitVersioning
-        uses: dotnet/nbgv@v0.5.2
-
       - name: Pack
         run: dotnet pack neo-express.sln --configuration Release --output ./out --verbosity normal

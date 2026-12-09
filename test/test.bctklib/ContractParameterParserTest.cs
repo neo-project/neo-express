@@ -102,6 +102,29 @@ namespace test.bctklib
             ((byte[])param.Value).AsSpan().SequenceEqual(expected).Should().BeTrue();
         }
 
+        // A 0x-prefixed hex string with an odd byte count has a length that is a
+        // multiple of four and only base64 alphabet characters, so it is also
+        // well-formed base64. The hex prefix must still win.
+        [Theory]
+        [InlineData("ByteArray", "0x01")]
+        [InlineData("ByteArray", "0x010203")]
+        [InlineData("ByteArray", "0X0A0B0C")]
+        [InlineData("ByteArray", "0x0233de3496d32b8ea6ab5fb925d16009d05e41c109a129aa5b0be3db2809946ba8")]
+        [InlineData("Signature", "0x010203")]
+        public void ParseObjectParameter_binary_hex_odd_byte_count(string type, string value)
+        {
+            var expected = Convert.FromHexString(value.AsSpan(2));
+            var json = new JObject()
+            {
+                ["type"] = type,
+                ["value"] = value
+            };
+            var parser = new ContractParameterParser(DEFAULT_ADDRESS_VERSION);
+            var param = parser.ParseObjectParameter(json);
+            param.Value.Should().BeOfType<byte[]>();
+            ((byte[])param.Value).Should().Equal(expected);
+        }
+
         [Fact]
         public void ParseObjectParameter_publickey()
         {

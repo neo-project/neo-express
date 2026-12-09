@@ -558,6 +558,13 @@ namespace Neo.BlockchainToolkit
             static byte[] ParseBinary(JToken json)
             {
                 var value = json.Value<string>() ?? "";
+                // Check the 0x hex prefix first: hex with an odd byte count is also
+                // well-formed base64 and would otherwise be decoded as base64.
+                if (TryParseHexString(value, out var byteArray))
+                {
+                    return byteArray;
+                }
+
                 // Decode on the heap rather than via stackalloc: the buffer length is
                 // derived from the (untrusted) input string, so a large value would
                 // overflow the stack with an uncatchable StackOverflowException.
@@ -565,11 +572,6 @@ namespace Neo.BlockchainToolkit
                 if (Convert.TryFromBase64String(value, buffer, out var written))
                 {
                     return buffer[..written];
-                }
-
-                if (TryParseHexString(value, out var byteArray))
-                {
-                    return byteArray;
                 }
 
                 throw new ArgumentException($"ContractParameterParser could not parse \"{value}\" as binary", nameof(json));

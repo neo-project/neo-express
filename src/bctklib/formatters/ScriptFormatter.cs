@@ -13,21 +13,19 @@ using Neo.VM;
 
 namespace MessagePack.Formatters.Neo.BlockchainToolkit
 {
-    public class ScriptFormatter : IMessagePackFormatter<Script?>
+    public sealed partial class ScriptFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Script?>
     {
-        public static readonly ScriptFormatter Instance = new ScriptFormatter();
+        public void Initialize(MessagePackFormatterResolver resolver) { }
 
-        public Script Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Script? value)
         {
-            var bytes = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-            return new Script(bytes);
+            value = new Script(buffer.ReadBinary());
         }
 
-        public void Serialize(ref MessagePackWriter writer, Script? value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Script? value)
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(value));
-
-            writer.Write(value.AsSpan());
+            ArgumentNullException.ThrowIfNull(value);
+            buffer.WriteBinary(value.AsSpan());
         }
     }
 }

@@ -67,18 +67,15 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
             internal static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, ExecutionContext context, UInt160 scriptIdentifier)
             {
-                var uint160Formatter = options.Resolver.GetFormatterWithVerify<UInt160>();
-                var stackItemCollectionFormatter = options.Resolver.GetFormatterWithVerify<IReadOnlyCollection<StackItem>>();
-
                 writer.WriteArrayHeader(8);
-                uint160Formatter.Serialize(ref writer, context.GetScriptHash(), options);
-                uint160Formatter.Serialize(ref writer, scriptIdentifier, options);
-                writer.Write(context.InstructionPointer);
-                writer.Write(context.TryStack?.Any(c => c.HasCatch) == true);
-                stackItemCollectionFormatter.Serialize(ref writer, context.EvaluationStack, options);
-                stackItemCollectionFormatter.Serialize(ref writer, Coalese(context.LocalVariables), options);
-                stackItemCollectionFormatter.Serialize(ref writer, Coalese(context.StaticFields), options);
-                stackItemCollectionFormatter.Serialize(ref writer, Coalese(context.Arguments), options);
+                writer.Serialize<UInt160>(context.GetScriptHash(), options);
+                writer.Serialize<UInt160>(scriptIdentifier, options);
+                writer.WriteInt32(context.InstructionPointer);
+                writer.WriteBoolean(context.TryStack?.Any(c => c.HasCatch) == true);
+                writer.Serialize<IReadOnlyCollection<StackItem>>(context.EvaluationStack, options);
+                writer.Serialize<IReadOnlyCollection<StackItem>>(Coalese(context.LocalVariables), options);
+                writer.Serialize<IReadOnlyCollection<StackItem>>(Coalese(context.StaticFields), options);
+                writer.Serialize<IReadOnlyCollection<StackItem>>(Coalese(context.Arguments), options);
 
                 static IReadOnlyCollection<StackItem> Coalese(Neo.VM.Slot? slot) => (slot == null) ? Array.Empty<StackItem>() : slot;
             }

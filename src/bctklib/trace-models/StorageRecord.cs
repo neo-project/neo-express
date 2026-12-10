@@ -33,9 +33,13 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
         public static void Write(IBufferWriter<byte> writer, MessagePackSerializerOptions options, UInt160 scriptHash, IEnumerable<(StorageKey key, StorageItem item)> storages)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            Write(ref mpWriter, options, scriptHash, storages);
-            mpWriter.Flush();
+            var mpWriter = new MessagePackWriter();
+            try
+            {
+                Write(ref mpWriter, options, scriptHash, storages);
+                mpWriter.WriteTo(writer);
+            }
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, UInt160 scriptHash, IEnumerable<(StorageKey key, StorageItem item)> storages)
@@ -49,18 +53,15 @@ namespace Neo.BlockchainToolkit.TraceDebug
             if (materialized.Count <= 0)
                 return;
 
-            var byteArrayFormatter = options.Resolver.GetFormatterWithVerify<byte[]>();
-            var storageItemFormatter = options.Resolver.GetFormatterWithVerify<StorageItem>();
-
             writer.WriteArrayHeader(2);
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(2);
-            options.Resolver.GetFormatterWithVerify<UInt160>().Serialize(ref writer, scriptHash, options);
+            writer.Serialize<UInt160>(scriptHash, options);
             writer.WriteMapHeader(materialized.Count);
             foreach (var (key, item) in materialized)
             {
-                writer.Write(key.Key.Span);
-                storageItemFormatter.Serialize(ref writer, item, options);
+                writer.WriteBinary(key.Key.Span);
+                writer.Serialize<StorageItem>(item, options);
             }
         }
     }

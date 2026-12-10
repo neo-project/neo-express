@@ -42,9 +42,13 @@ namespace Neo.BlockchainToolkit.TraceDebug
                                  IReadOnlyCollection<ExecutionContext> contexts,
                                  Func<ExecutionContext, UInt160> getScriptIdentifier)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            Write(ref mpWriter, options, vmState, gasConsumed, contexts, getScriptIdentifier);
-            mpWriter.Flush();
+            var mpWriter = new MessagePackWriter();
+            try
+            {
+                Write(ref mpWriter, options, vmState, gasConsumed, contexts, getScriptIdentifier);
+                mpWriter.WriteTo(writer);
+            }
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer,
@@ -57,7 +61,7 @@ namespace Neo.BlockchainToolkit.TraceDebug
             writer.WriteArrayHeader(2);
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(3);
-            options.Resolver.GetFormatterWithVerify<VMState>().Serialize(ref writer, vmState, options);
+            writer.Serialize<VMState>(vmState, options);
             writer.WriteInt64(gasConsumed);
             writer.WriteArrayHeader(contexts.Count);
             foreach (var context in contexts)

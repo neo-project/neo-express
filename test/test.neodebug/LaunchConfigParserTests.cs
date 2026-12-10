@@ -60,7 +60,7 @@ namespace test.neodebug
                 staticFields: Array.Empty<StackItem>(),
                 arguments: Array.Empty<StackItem>());
 
-            var options = MessagePackSerializerOptions.Standard.WithResolver(TraceDebugResolver.Instance);
+            var options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
             var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.neo-trace");
             using (var stream = File.Create(path))
             {

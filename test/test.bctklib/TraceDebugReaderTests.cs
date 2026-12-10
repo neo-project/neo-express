@@ -50,7 +50,7 @@ namespace test.bctklib
 
         static byte[] Serialize(params ITraceDebugRecord[] records)
         {
-            var options = MessagePackSerializerOptions.Standard.WithResolver(TraceDebugResolver.Instance);
+            var options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
             using var ms = new MemoryStream();
             foreach (var record in records)
                 MessagePackSerializer.Serialize<ITraceDebugRecord>(ms, record, options);

@@ -31,8 +31,7 @@ namespace Neo.BlockchainToolkit.TraceDebug
     /// </remarks>
     public sealed class TraceDebugReader : IDisposable
     {
-        private static readonly MessagePackSerializerOptions s_options = MessagePackSerializerOptions.Standard
-            .WithResolver(TraceDebugResolver.Instance);
+        private static readonly MessagePackSerializerOptions s_options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
 
         private readonly Stream _stream;
         private readonly bool _leaveOpen;

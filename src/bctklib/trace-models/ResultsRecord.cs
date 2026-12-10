@@ -27,18 +27,22 @@ namespace Neo.BlockchainToolkit.TraceDebug
         [Key(2)]
         public readonly IReadOnlyList<StackItem> ResultStack;
 
-        public ResultsRecord(VMState vmState, long gasConsumed, IReadOnlyList<StackItem> resultStack)
+        public ResultsRecord(VMState state, long gasConsumed, IReadOnlyList<StackItem> resultStack)
         {
-            State = vmState;
+            State = state;
             GasConsumed = gasConsumed;
             ResultStack = resultStack;
         }
 
         public static void Write(IBufferWriter<byte> writer, MessagePackSerializerOptions options, VMState vmState, long gasConsumed, IReadOnlyCollection<StackItem> resultStack)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            Write(ref mpWriter, options, vmState, gasConsumed, resultStack);
-            mpWriter.Flush();
+            var mpWriter = new MessagePackWriter();
+            try
+            {
+                Write(ref mpWriter, options, vmState, gasConsumed, resultStack);
+                mpWriter.WriteTo(writer);
+            }
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, VMState vmState, long gasConsumed, IReadOnlyCollection<StackItem> resultStack)
@@ -46,9 +50,9 @@ namespace Neo.BlockchainToolkit.TraceDebug
             writer.WriteArrayHeader(2);
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(3);
-            options.Resolver.GetFormatterWithVerify<VMState>().Serialize(ref writer, vmState, options);
-            writer.Write(gasConsumed);
-            options.Resolver.GetFormatterWithVerify<IReadOnlyCollection<StackItem>>().Serialize(ref writer, resultStack, options);
+            writer.Serialize<VMState>(vmState, options);
+            writer.WriteInt64(gasConsumed);
+            writer.Serialize<IReadOnlyCollection<StackItem>>(resultStack, options);
         }
     }
 }

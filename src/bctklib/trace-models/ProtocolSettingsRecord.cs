@@ -32,9 +32,13 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
         public static void Write(IBufferWriter<byte> writer, MessagePackSerializerOptions options, uint network, byte addressVersion)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            Write(ref mpWriter, options, network, addressVersion);
-            mpWriter.Flush();
+            var mpWriter = new MessagePackWriter();
+            try
+            {
+                Write(ref mpWriter, options, network, addressVersion);
+                mpWriter.WriteTo(writer);
+            }
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, uint network, byte addressVersion)
@@ -43,7 +47,7 @@ namespace Neo.BlockchainToolkit.TraceDebug
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(2);
             writer.WriteUInt32(network);
-            writer.Write(addressVersion);
+            writer.WriteInt32(addressVersion);
         }
     }
 }

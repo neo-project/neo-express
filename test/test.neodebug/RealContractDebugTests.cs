@@ -61,7 +61,7 @@ namespace test.neodebug
 
         static byte[] Trace(UInt160 hash, Script script, params int[] instructionPointers)
         {
-            var options = MessagePackSerializerOptions.Standard.WithResolver(TraceDebugResolver.Instance);
+            var options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
             using var ms = new MemoryStream();
             void Write(ITraceDebugRecord record) => MessagePackSerializer.Serialize(ms, record, options);
 

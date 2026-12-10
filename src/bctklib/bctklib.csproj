@@ -19,8 +19,8 @@
         <PackageReference Include="Nerdbank.Streams" Version="2.14.416" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="OneOf" Version="3.0.271" />
-        <PackageReference Include="rocksdb" Version="11.12.0.7641" />
-        <PackageReference Include="System.IO.Abstractions" Version="23.1.0" />
+        <PackageReference Include="rocksdb" Version="11.14.0.8969" />
+        <PackageReference Include="System.IO.Abstractions" Version="23.1.1" />
         <PackageReference Include="Neo.Cryptography.MPT" Version="$(NeoModuleVersion)" />
         <PackageReference Include="Neo.Network.RPC.RpcClient" Version="$(NeoModuleVersion)" />
     </ItemGroup>

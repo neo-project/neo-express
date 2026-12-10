@@ -33,16 +33,16 @@
       test project takes a dependency on Microsoft.Build.Utilities.Core package, v15.1.548.    
     -->
         <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.12.2" />
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageReference Include="Microsoft.VisualStudio.TestPlatform.ObjectModel" Version="14.0.0" />
         <PackageReference Include="Moq" Version="4.21.0" />
         <!-- <PackageReference Include="MSBuild.ProjectCreation" Version="2.0.1" /> -->
         <PackageReference Include="Xunit.Combinatorial" Version="2.1.43" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
           <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+        <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
     </ItemGroup>
 
 </Project>

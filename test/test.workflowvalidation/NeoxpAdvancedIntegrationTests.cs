@@ -299,14 +299,24 @@ public class NeoxpAdvancedIntegrationTests : IDisposable
             ready.Should().BeTrue("RPC should respond within 30 seconds of neoxp run");
 
             // The script pushes 1; the signer exercises transaction construction in the RPC handler.
-            using var invocation = new StringContent(
-                """
-                {"jsonrpc":"2.0","id":2,"method":"invokescript","params":["EQ==",[{"account":"0x0101010101010101010101010101010101010101","scopes":"CalledByEntry"}]]}
-                """,
-                Encoding.UTF8, "application/json");
-            using var invocationResponse = await http.PostAsync(
-                $"http://127.0.0.1:{rpcPort}", invocation, TestContext.Current.CancellationToken);
-            var invocationBody = await invocationResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            // RPC may answer getversion before the node is ready to execute scripts.
+            string invocationBody = string.Empty;
+            timer.Restart();
+            while (timer.Elapsed < TimeSpan.FromSeconds(15))
+            {
+                using var invocation = new StringContent(
+                    """
+                    {"jsonrpc":"2.0","id":2,"method":"invokescript","params":["EQ==",[{"account":"0x0101010101010101010101010101010101010101","scopes":"CalledByEntry"}]]}
+                    """,
+                    Encoding.UTF8, "application/json");
+                using var invocationResponse = await http.PostAsync(
+                    $"http://127.0.0.1:{rpcPort}", invocation, TestContext.Current.CancellationToken);
+                invocationBody = await invocationResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+                using var attempt = JsonDocument.Parse(invocationBody);
+                if (attempt.RootElement.TryGetProperty("result", out _) || runTask.IsCompleted)
+                    break;
+                await Task.Delay(200, TestContext.Current.CancellationToken);
+            }
             using var invocationJson = JsonDocument.Parse(invocationBody);
             Assert.True(invocationJson.RootElement.TryGetProperty("result", out var invocationResult), invocationBody);
             Assert.Equal("HALT", invocationResult.GetProperty("state").GetString());

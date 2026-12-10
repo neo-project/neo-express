@@ -51,7 +51,6 @@ namespace Neo.BlockchainToolkit.TraceDebug
             writer.Serialize<Neo.UInt160>(scriptHash, options);
             writer.WriteString(scriptName);
             writer.WriteString(message);
-
         }
     }
 }

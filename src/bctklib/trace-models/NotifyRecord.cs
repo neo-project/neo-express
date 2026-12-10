@@ -60,7 +60,6 @@ namespace Neo.BlockchainToolkit.TraceDebug
             {
                 writer.Serialize<StackItem>(item, options);
             }
-
         }
     }
 }

@@ -27,6 +27,7 @@ namespace Neo.BlockchainToolkit.TraceDebug
         [Key(2)]
         public readonly IReadOnlyList<StackItem> ResultStack;
 
+        // MessagePack v4 binds constructor parameters to serialized members by name.
         public ResultsRecord(VMState state, long gasConsumed, IReadOnlyList<StackItem> resultStack)
         {
             State = state;

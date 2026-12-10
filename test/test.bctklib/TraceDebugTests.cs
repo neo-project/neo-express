@@ -209,7 +209,6 @@ namespace test.bctklib
         {
             var scriptHash = UInt160.Parse("0001020304050607080900010203040506070809");
 
-            var writer = new ArrayBufferWriter<byte>();
             var bytes = MessagePackSerializer.Serialize(scriptHash, options);
             var actual = MessagePackSerializer.Deserialize<UInt160>(bytes, options);
 

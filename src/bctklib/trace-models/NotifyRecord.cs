@@ -38,38 +38,28 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
         public static void Write(IBufferWriter<byte> writer, MessagePackSerializerOptions options, UInt160 scriptHash, string scriptName, string eventName, IReadOnlyCollection<StackItem> state)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            mpWriter.WriteArrayHeader(2);
-            mpWriter.WriteInt32(RecordKey);
-            mpWriter.WriteArrayHeader(4);
-            options.Resolver.GetFormatterWithVerify<UInt160>().Serialize(ref mpWriter, scriptHash, options);
-            options.Resolver.GetFormatterWithVerify<string>().Serialize(ref mpWriter, scriptName, options);
-            options.Resolver.GetFormatterWithVerify<string>().Serialize(ref mpWriter, eventName, options);
-            mpWriter.WriteArrayHeader(state.Count);
-            foreach (var item in state)
+            var mpWriter = new MessagePackWriter();
+            try
             {
-                options.Resolver.GetFormatterWithVerify<StackItem>().Serialize(ref mpWriter, item, options);
+                Write(ref mpWriter, options, scriptHash, scriptName, eventName, state);
+                mpWriter.WriteTo(writer);
             }
-            mpWriter.Flush();
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, UInt160 scriptHash, string scriptName, string eventName, IReadOnlyCollection<StackItem> state)
         {
-            var stackItemFormatter = options.Resolver.GetFormatterWithVerify<StackItem>();
-            var stringFormatter = options.Resolver.GetFormatterWithVerify<string>();
-
             writer.WriteArrayHeader(2);
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(4);
-            options.Resolver.GetFormatterWithVerify<UInt160>().Serialize(ref writer, scriptHash, options);
-            stringFormatter.Serialize(ref writer, scriptName, options);
-            stringFormatter.Serialize(ref writer, eventName, options);
+            writer.Serialize<UInt160>(scriptHash, options);
+            writer.WriteString(scriptName);
+            writer.WriteString(eventName);
             writer.WriteArrayHeader(state.Count);
             foreach (var item in state)
             {
-                stackItemFormatter.Serialize(ref writer, item, options);
+                writer.Serialize<StackItem>(item, options);
             }
-            writer.Flush();
         }
     }
 }

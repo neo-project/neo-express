@@ -38,31 +38,28 @@ namespace test.bctklib
         [Fact]
         public void Deserialize_bounds_recursion_depth()
         {
-            var options = MessagePackSerializerOptions.Standard.WithResolver(TraceDebugResolver.Instance);
-            var typeFormatter = options.Resolver.GetFormatterWithVerify<StackItemType>();
-
+            var options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
             // Build a StackItem payload nested deeper than the allowed depth with a loop
             // (not recursion) so constructing the test input cannot itself overflow.
             var bufferWriter = new ArrayBufferWriter<byte>();
-            var writer = new MessagePackWriter(bufferWriter);
+            using var writer = new MessagePackWriter();
             // MessagePack's default MaxDepth is 500; nest beyond it to trip the guard.
             const int depth = 600;
             for (int i = 0; i < depth; i++)
             {
                 writer.WriteArrayHeader(2);
-                typeFormatter.Serialize(ref writer, StackItemType.Array, options);
+                writer.WriteInt32((int)StackItemType.Array);
                 writer.WriteArrayHeader(1);
             }
             writer.WriteArrayHeader(2);
-            typeFormatter.Serialize(ref writer, StackItemType.Any, options);
+            writer.WriteInt32((int)StackItemType.Any);
             writer.WriteNil();
-            writer.Flush();
+            writer.WriteTo(bufferWriter);
             var bytes = bufferWriter.WrittenMemory.ToArray();
 
             var act = () =>
             {
-                var reader = new MessagePackReader(bytes);
-                StackItemFormatter.Instance.Deserialize(ref reader, options);
+                MessagePackSerializer.Deserialize<Neo.VM.Types.StackItem>(bytes, options);
             };
 
             act.Should().Throw<MessagePackSerializationException>();

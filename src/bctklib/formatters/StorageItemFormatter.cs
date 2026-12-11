@@ -12,28 +12,26 @@ using Neo.SmartContract;
 
 namespace MessagePack.Formatters.Neo.BlockchainToolkit
 {
-    public class StorageItemFormatter : IMessagePackFormatter<StorageItem?>
+    public sealed partial class StorageItemFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, StorageItem?>
     {
-        public readonly static StorageItemFormatter Instance = new StorageItemFormatter();
+        public void Initialize(MessagePackFormatterResolver resolver) { }
 
-        public StorageItem Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref StorageItem? value)
         {
-            if (reader.NextMessagePackType == MessagePackType.Array)
+            if (buffer.TryPeek(out byte code) && ((code & 0xf0) == 0x90 || code is 0xdc or 0xdd))
             {
-                var count = reader.ReadArrayHeader();
+                var count = buffer.ReadArrayHeader(ref state);
                 if (count != 1)
                     throw new MessagePackSerializationException($"Invalid StorageItem Array Header {count}");
             }
 
-            var value = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-            return new StorageItem(value);
+            value = new StorageItem(buffer.ReadBinary());
         }
 
-        public void Serialize(ref MessagePackWriter writer, StorageItem? value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, StorageItem? value)
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(value));
-
-            writer.Write(value.Value.Span);
+            ArgumentNullException.ThrowIfNull(value);
+            buffer.WriteBinary(value.Value.Span);
         }
     }
 }

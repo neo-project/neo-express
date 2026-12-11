@@ -31,8 +31,7 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
         static TraceDebugStream()
         {
-            options = MessagePackSerializerOptions.Standard
-                .WithResolver(TraceDebugResolver.Instance);
+            options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
         }
 
         private readonly Stream stream;

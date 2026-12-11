@@ -33,9 +33,13 @@ namespace Neo.BlockchainToolkit.TraceDebug
 
         public static void Write(IBufferWriter<byte> writer, MessagePackSerializerOptions options, Script script)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            Write(ref mpWriter, options, script);
-            mpWriter.Flush();
+            var mpWriter = new MessagePackWriter();
+            try
+            {
+                Write(ref mpWriter, options, script);
+                mpWriter.WriteTo(writer);
+            }
+            finally { mpWriter.Dispose(); }
         }
 
         public static void Write(ref MessagePackWriter writer, MessagePackSerializerOptions options, Script script)
@@ -45,9 +49,8 @@ namespace Neo.BlockchainToolkit.TraceDebug
             writer.WriteArrayHeader(2);
             writer.WriteInt32(RecordKey);
             writer.WriteArrayHeader(2);
-            options.Resolver.GetFormatterWithVerify<UInt160>().Serialize(ref writer, scriptHash, options);
-            options.Resolver.GetFormatterWithVerify<Script>().Serialize(ref writer, script, options);
-            writer.Flush();
+            writer.Serialize<UInt160>(scriptHash, options);
+            writer.Serialize<Script>(script, options);
         }
     }
 }

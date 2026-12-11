@@ -26,7 +26,7 @@ namespace test.bctklib
 {
     public class TraceDebugTests
     {
-        MessagePackSerializerOptions options = MessagePackSerializerOptions.Standard.WithResolver(TraceDebugResolver.Instance);
+        MessagePackSerializerOptions options = MessagePackSerializerOptions.Default with { Resolver = TraceDebugResolver.Instance };
 
         [Fact]
         public void can_deserialize_trace_record_with_no_gas()
@@ -34,7 +34,7 @@ namespace test.bctklib
             var writer = new ArrayBufferWriter<byte>();
             TraceRecord_WriteWithoutGas(writer, options, VMState.BREAK, Array.Empty<Neo.VM.ExecutionContext>(), _ => UInt160.Zero);
 
-            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory.Span, options);
 
             Assert.IsType<TraceRecord>(record);
             if (record is TraceRecord traceRecord)
@@ -48,17 +48,19 @@ namespace test.bctklib
            IBufferWriter<byte> writer, MessagePackSerializerOptions options, VMState vmState,
            IReadOnlyCollection<Neo.VM.ExecutionContext> contexts, Func<Neo.VM.ExecutionContext, UInt160> getScriptIdentifier)
         {
-            var mpWriter = new MessagePackWriter(writer);
-            mpWriter.WriteArrayHeader(2);
-            mpWriter.WriteInt32(TraceRecord.RecordKey);
-            mpWriter.WriteArrayHeader(2);
-            options.Resolver.GetFormatterWithVerify<VMState>().Serialize(ref mpWriter, vmState, options);
-            mpWriter.WriteArrayHeader(contexts.Count);
-            foreach (var context in contexts)
+            var mpWriter = new MessagePackWriter();
+            try
             {
-                TraceRecord.StackFrame.Write(ref mpWriter, options, context, getScriptIdentifier(context));
+                mpWriter.WriteArrayHeader(2);
+                mpWriter.WriteInt32(TraceRecord.RecordKey);
+                mpWriter.WriteArrayHeader(2);
+                mpWriter.WriteInt32((int)vmState);
+                mpWriter.WriteArrayHeader(contexts.Count);
+                foreach (var context in contexts)
+                    TraceRecord.StackFrame.Write(ref mpWriter, options, context, getScriptIdentifier(context));
+                mpWriter.WriteTo(writer);
             }
-            mpWriter.Flush();
+            finally { mpWriter.Dispose(); }
         }
 
         [Fact]
@@ -67,7 +69,7 @@ namespace test.bctklib
             var writer = new ArrayBufferWriter<byte>();
             TraceRecord.Write(writer, options, VMState.BREAK, 1000, Array.Empty<Neo.VM.ExecutionContext>(), _ => UInt160.Zero);
 
-            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory.Span, options);
 
             Assert.IsType<TraceRecord>(record);
             if (record is TraceRecord traceRecord)
@@ -89,7 +91,7 @@ namespace test.bctklib
             var writer = new ArrayBufferWriter<byte>();
             StorageRecord_WriteWithStorageItemArrayHeader(writer, options, scriptHash, storages);
 
-            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory.Span, options);
 
             Assert.IsType<StorageRecord>(record);
             if (record is StorageRecord storageRecord)
@@ -111,7 +113,7 @@ namespace test.bctklib
             var writer = new ArrayBufferWriter<byte>();
             StorageRecord.Write(writer, options, scriptHash, storages);
 
-            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(writer.WrittenMemory.Span, options);
 
             Assert.IsType<StorageRecord>(record);
             if (record is StorageRecord storageRecord)
@@ -154,7 +156,7 @@ namespace test.bctklib
             Assert.Equal(arrayWriter.WrittenMemory.ToArray(), lazyWriter.WrittenMemory.ToArray());
 
             // And the record still round-trips through deserialization.
-            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(lazyWriter.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var record = MessagePackSerializer.Deserialize<ITraceDebugRecord>(lazyWriter.WrittenMemory.Span, options);
             Assert.IsType<StorageRecord>(record);
             var storageRecord = (StorageRecord)record;
             Assert.Equal(scriptHash, storageRecord.ScriptHash);
@@ -169,23 +171,20 @@ namespace test.bctklib
             if (count <= 0)
                 return;
 
-            var byteArrayFormatter = options.Resolver.GetFormatterWithVerify<byte[]>();
-            var storageItemFormatter = options.Resolver.GetFormatterWithVerify<StorageItem>();
-
-            var mpWriter = new MessagePackWriter(writer);
+            using var mpWriter = new MessagePackWriter();
             mpWriter.WriteArrayHeader(2);
             mpWriter.WriteInt32(StorageRecord.RecordKey);
             mpWriter.WriteArrayHeader(2);
-            options.Resolver.GetFormatterWithVerify<UInt160>().Serialize(ref mpWriter, scriptHash, options);
+            mpWriter.Serialize<UInt160>(scriptHash, options);
             mpWriter.WriteMapHeader(count);
             foreach (var (key, item) in storages)
             {
-                byteArrayFormatter.Serialize(ref mpWriter, key.Key.ToArray(), options);
+                mpWriter.WriteBinary(key.Key.Span);
 
                 mpWriter.WriteArrayHeader(1);
-                mpWriter.Write(item.Value.Span);
+                mpWriter.WriteBinary(item.Value.Span);
             }
-            mpWriter.Flush();
+            mpWriter.WriteTo(writer);
         }
 
         [Fact]
@@ -195,12 +194,12 @@ namespace test.bctklib
 
             var writer = new ArrayBufferWriter<byte>();
             {
-                var mpWriter = new MessagePackWriter(writer);
+                using var mpWriter = new MessagePackWriter();
                 mpWriter.WriteRaw(scriptHash.ToArray().AsSpan(0, UInt160.Length));
-                mpWriter.Flush();
+                mpWriter.WriteTo(writer);
             }
 
-            var actual = MessagePackSerializer.Deserialize<UInt160>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var actual = MessagePackSerializer.Deserialize<UInt160>(writer.WrittenMemory.Span, options);
 
             Assert.Equal(scriptHash, actual);
         }
@@ -210,10 +209,8 @@ namespace test.bctklib
         {
             var scriptHash = UInt160.Parse("0001020304050607080900010203040506070809");
 
-            var writer = new ArrayBufferWriter<byte>();
-            MessagePackSerializer.Serialize<UInt160>(writer, scriptHash, options, TestContext.Current.CancellationToken);
-
-            var actual = MessagePackSerializer.Deserialize<UInt160>(writer.WrittenMemory, options, TestContext.Current.CancellationToken);
+            var bytes = MessagePackSerializer.Serialize(scriptHash, options);
+            var actual = MessagePackSerializer.Deserialize<UInt160>(bytes, options);
 
             Assert.Equal(scriptHash, actual);
         }

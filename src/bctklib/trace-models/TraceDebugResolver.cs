@@ -8,26 +8,39 @@
 // Redistribution and use in source and binary forms with or without
 // modifications are permitted.
 
-using MessagePack.Formatters;
 using MessagePack.Formatters.Neo.BlockchainToolkit;
 using MessagePack.Formatters.Neo.BlockchainToolkit.TraceDebug;
+using Neo;
+using Neo.BlockchainToolkit.TraceDebug;
+using Neo.SmartContract;
+using Neo.VM;
+using StackItem = Neo.VM.Types.StackItem;
 
 namespace MessagePack.Resolvers
 {
     public static class TraceDebugResolver
     {
-        public static readonly IFormatterResolver Instance = CompositeResolver.Create(
-            new IMessagePackFormatter[]
-            {
-                ScriptFormatter.Instance,
-                StackItemFormatter.Instance,
-                StorageItemFormatter.Instance,
-                TraceRecordFormatter.Instance,
-                UInt160Formatter.Instance
-            },
-            new IFormatterResolver[]
-            {
-                StandardResolver.Instance
-            });
+        public static readonly MessagePackFormatterResolver Instance = new(
+            MessagePackFormatterFactory.Combine(new TraceDebugFormatterFactory(), MessagePackFormatterFactory.Default));
+    }
+
+    public sealed partial class TraceDebugFormatterFactory : MessagePackFormatterFactory
+    {
+        public override object? CreateFormatter<TWriteBuffer, TReadBuffer>(Type type)
+        {
+            if (type == typeof(Script))
+                return new ScriptFormatter<TWriteBuffer, TReadBuffer>();
+            if (type == typeof(StackItem))
+                return new StackItemFormatter<TWriteBuffer, TReadBuffer>();
+            if (type == typeof(StorageItem))
+                return new StorageItemFormatter<TWriteBuffer, TReadBuffer>();
+            if (type == typeof(TraceRecord))
+                return new TraceRecordFormatter<TWriteBuffer, TReadBuffer>();
+            if (type == typeof(UInt160))
+                return new UInt160Formatter<TWriteBuffer, TReadBuffer>();
+            if (type == typeof(UInt256))
+                return new UInt256Formatter<TWriteBuffer, TReadBuffer>();
+            return null;
+        }
     }
 }

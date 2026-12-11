@@ -10,27 +10,24 @@
 
 using Neo;
 using Neo.IO;
-using System.Buffers;
 
 namespace MessagePack.Formatters.Neo.BlockchainToolkit
 {
-    public class UInt256Formatter : IMessagePackFormatter<UInt256?>
+    public sealed partial class UInt256Formatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, UInt256?>
     {
-        public static readonly UInt256Formatter Instance = new UInt256Formatter();
+        public void Initialize(MessagePackFormatterResolver resolver) { }
 
-        public UInt256 Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref UInt256? value)
         {
-            var value = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-            return new UInt256(value);
+            value = new UInt256(buffer.ReadBinary());
         }
 
-        public void Serialize(ref MessagePackWriter writer, UInt256? value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, UInt256? value)
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(value));
-
-            var buffer = new byte[UInt256.Length];
-            value.Serialize(buffer);
-            writer.Write(buffer);
+            ArgumentNullException.ThrowIfNull(value);
+            var bytes = new byte[UInt256.Length];
+            value.Serialize(bytes);
+            buffer.WriteBinary(bytes);
         }
     }
 }

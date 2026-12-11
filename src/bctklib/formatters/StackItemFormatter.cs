@@ -26,159 +26,174 @@ using TraceInteropInterface = Neo.BlockchainToolkit.TraceDebug.TraceInteropInter
 
 namespace MessagePack.Formatters.Neo.BlockchainToolkit
 {
-    public class StackItemFormatter : IMessagePackFormatter<StackItem?>
+    // The interop interface type name is part of this formatter's wire format.
+#pragma warning disable MsgPack104
+    public sealed partial class StackItemFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, StackItem?>
     {
-        public static readonly StackItemFormatter Instance = new StackItemFormatter();
+        private const int MaxDepth = 500;
+        private IMessagePackFormatter<TWriteBuffer, TReadBuffer, BigInteger>? bigIntegerFormatter;
 
-        // Bound on StackItem nesting depth. StackItems are read from (potentially
-        // untrusted) .neo-trace files and Map/Array/Struct recurse, so a deeply nested
-        // payload would otherwise overflow the stack with an uncatchable
-        // StackOverflowException. The standard MessagePack options used for trace files
-        // treat data as trusted and do not enforce a depth limit, so it is enforced here.
-        const int MaxDepth = 500;
-
-        public StackItem Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Initialize(MessagePackFormatterResolver resolver)
         {
-            if (reader.Depth >= MaxDepth)
+            bigIntegerFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, BigInteger>();
+        }
+
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref StackItem? value)
+        {
+            value = DeserializeItem(ref buffer, ref state, 0);
+        }
+
+        private StackItem DeserializeItem(ref TReadBuffer buffer, ref DeserializeState state, int depth)
+        {
+            if (depth >= MaxDepth)
                 throw new MessagePackSerializationException($"StackItem nesting exceeds the maximum supported depth of {MaxDepth}");
-            reader.Depth++;
-            try
-            {
-                var count = reader.ReadArrayHeader();
-                if (count != 2)
-                    throw new MessagePackSerializationException($"Invalid StackItem Array Header {count}");
+            var count = buffer.ReadArrayHeader(ref state);
+            if (count != 2)
+                throw new MessagePackSerializationException($"Invalid StackItem Array Header {count}");
 
-                var type = options.Resolver.GetFormatterWithVerify<StackItemType>().Deserialize(ref reader, options);
-                switch (type)
-                {
-                    case StackItemType.Any:
-                        reader.ReadNil();
-                        return StackItem.Null;
-                    case StackItemType.Boolean:
-                        return reader.ReadBoolean() ? StackItem.True : StackItem.False;
-                    case StackItemType.Buffer:
-                        {
-                            var bytes = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-                            return new NeoBuffer(bytes);
-                        }
-                    case StackItemType.ByteString:
-                        {
-                            var bytes = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-                            return new NeoByteString(bytes);
-                        }
-                    case StackItemType.Integer:
-                        {
-                            var integer = options.Resolver.GetFormatterWithVerify<BigInteger>().Deserialize(ref reader, options);
-                            return new NeoInteger(integer);
-                        }
-                    case StackItemType.InteropInterface:
-                        {
-                            var typeName = options.Resolver.GetFormatterWithVerify<string>().Deserialize(ref reader, options);
-                            return new TraceInteropInterface(typeName);
-                        }
-                    case StackItemType.Pointer:
-                        reader.ReadNil();
-                        return new NeoPointer(Array.Empty<byte>(), 0);
-                    case StackItemType.Map:
-                        {
-                            var map = new NeoMap();
-                            var mapCount = reader.ReadMapHeader();
-                            for (int i = 0; i < mapCount; i++)
-                            {
-                                var key = Deserialize(ref reader, options);
-                                if (key is not PrimitiveType primitiveKey)
-                                    throw new MessagePackSerializationException($"Invalid StackItem Map key type {key.Type}. Only primitive stack items can be used as map keys.");
-                                map[primitiveKey] = Deserialize(ref reader, options);
-                            }
-                            return map;
-                        }
-                    case StackItemType.Array:
-                    case StackItemType.Struct:
-                        {
-                            var array = type == StackItemType.Array
-                                ? new NeoArray()
-                                : new NeoStruct();
-                            var arrayCount = reader.ReadArrayHeader();
-                            for (int i = 0; i < arrayCount; i++)
-                            {
-                                array.Add(Deserialize(ref reader, options));
-                            }
-                            return array;
-                        }
-                }
-
-                throw new MessagePackSerializationException($"Invalid StackItem {type}");
-            }
-            finally
+            var type = (StackItemType)buffer.ReadInt32();
+            switch (type)
             {
-                reader.Depth--;
+                case StackItemType.Any:
+                    if (!buffer.TryReadNil())
+                        throw new MessagePackSerializationException("Expected nil StackItem");
+                    return StackItem.Null;
+                case StackItemType.Boolean:
+                    return buffer.ReadBoolean() ? StackItem.True : StackItem.False;
+                case StackItemType.Buffer:
+                    return new NeoBuffer(buffer.ReadBinary());
+                case StackItemType.ByteString:
+                    return new NeoByteString(buffer.ReadBinary());
+                case StackItemType.Integer:
+                    {
+                        BigInteger integer = default;
+                        state.Enter();
+                        try
+                        { bigIntegerFormatter!.Deserialize(ref buffer, ref state, ref integer); }
+                        finally { state.Exit(); }
+                        return new NeoInteger(integer);
+                    }
+                case StackItemType.InteropInterface:
+                    return new TraceInteropInterface(buffer.ReadString() ?? "<unknown InteropInterface>");
+                case StackItemType.Pointer:
+                    if (!buffer.TryReadNil())
+                        throw new MessagePackSerializationException("Expected nil Pointer");
+                    return new NeoPointer(Array.Empty<byte>(), 0);
+                case StackItemType.Map:
+                    {
+                        var map = new NeoMap();
+                        var mapCount = buffer.ReadMapHeader(ref state);
+                        for (int i = 0; i < mapCount; i++)
+                        {
+                            StackItem key, item;
+                            state.Enter();
+                            try
+                            { key = DeserializeItem(ref buffer, ref state, depth + 1); }
+                            finally { state.Exit(); }
+                            if (key is not PrimitiveType primitiveKey)
+                                throw new MessagePackSerializationException($"Invalid StackItem Map key type {key.Type}. Only primitive stack items can be used as map keys.");
+                            state.Enter();
+                            try
+                            { item = DeserializeItem(ref buffer, ref state, depth + 1); }
+                            finally { state.Exit(); }
+                            map[primitiveKey] = item;
+                        }
+                        return map;
+                    }
+                case StackItemType.Array:
+                case StackItemType.Struct:
+                    {
+                        NeoArray array = type == StackItemType.Array ? new NeoArray() : new NeoStruct();
+                        var arrayCount = buffer.ReadArrayHeader(ref state);
+                        for (int i = 0; i < arrayCount; i++)
+                        {
+                            state.Enter();
+                            try
+                            { array.Add(DeserializeItem(ref buffer, ref state, depth + 1)); }
+                            finally { state.Exit(); }
+                        }
+                        return array;
+                    }
+                default:
+                    throw new MessagePackSerializationException($"Invalid StackItem {type}");
             }
         }
 
-        public void Serialize(ref MessagePackWriter writer, StackItem? value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, StackItem? value)
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(value));
+            SerializeItem(ref buffer, ref state, value, 0);
+        }
 
-            var resolver = options.Resolver;
-            var stackItemTypeResolver = resolver.GetFormatterWithVerify<StackItemType>();
+        private void SerializeItem(ref TWriteBuffer buffer, ref SerializeState state, StackItem? value, int depth)
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (depth >= MaxDepth)
+                throw new MessagePackSerializationException($"StackItem nesting exceeds the maximum supported depth of {MaxDepth}");
 
-            writer.WriteArrayHeader(2);
+            buffer.WriteArrayHeader(2);
             switch (value)
             {
-                case NeoBoolean _:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Boolean, options);
-                    writer.Write(value.GetBoolean());
+                case NeoBoolean:
+                    buffer.WriteInt32((int)StackItemType.Boolean);
+                    buffer.WriteBoolean(value.GetBoolean());
                     break;
-                case NeoBuffer buffer:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Buffer, options);
-                    writer.Write(buffer.InnerBuffer.Span);
+                case NeoBuffer item:
+                    buffer.WriteInt32((int)StackItemType.Buffer);
+                    buffer.WriteBinary(item.InnerBuffer.Span);
                     break;
-                case NeoByteString byteString:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.ByteString, options);
-                    writer.Write(byteString.GetSpan());
+                case NeoByteString item:
+                    buffer.WriteInt32((int)StackItemType.ByteString);
+                    buffer.WriteBinary(item.GetSpan());
                     break;
-                case NeoInteger integer:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Integer, options);
-                    resolver.GetFormatterWithVerify<BigInteger>().Serialize(ref writer, integer.GetInteger(), options);
+                case NeoInteger item:
+                    buffer.WriteInt32((int)StackItemType.Integer);
+                    state.Enter();
+                    try
+                    { bigIntegerFormatter!.Serialize(ref buffer, ref state, item.GetInteger()); }
+                    finally { state.Exit(); }
                     break;
-                case NeoInteropInterface interopInterface:
-                    {
-                        stackItemTypeResolver.Serialize(ref writer, StackItemType.InteropInterface, options);
-                        var typeName = interopInterface.GetInterface<object>().GetType().FullName ?? "<unknown InteropInterface>";
-                        resolver.GetFormatterWithVerify<string>().Serialize(ref writer, typeName, options);
-                    }
+                case NeoInteropInterface item:
+                    buffer.WriteInt32((int)StackItemType.InteropInterface);
+                    buffer.WriteString(item.GetInterface<object>().GetType().FullName ?? "<unknown InteropInterface>");
                     break;
                 case NeoMap map:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Map, options);
-                    writer.WriteMapHeader(map.Count);
+                    buffer.WriteInt32((int)StackItemType.Map);
+                    buffer.WriteMapHeader(map.Count);
                     foreach (var kvp in map)
                     {
-                        Serialize(ref writer, kvp.Key, options);
-                        Serialize(ref writer, kvp.Value, options);
+                        state.Enter();
+                        try
+                        { SerializeItem(ref buffer, ref state, kvp.Key, depth + 1); }
+                        finally { state.Exit(); }
+                        state.Enter();
+                        try
+                        { SerializeItem(ref buffer, ref state, kvp.Value, depth + 1); }
+                        finally { state.Exit(); }
                     }
                     break;
-                case NeoNull _:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Any, options);
-                    writer.WriteNil();
+                case NeoNull:
+                    buffer.WriteInt32((int)StackItemType.Any);
+                    buffer.WriteNil();
                     break;
-                case NeoPointer _:
-                    stackItemTypeResolver.Serialize(ref writer, StackItemType.Pointer, options);
-                    writer.WriteNil();
+                case NeoPointer:
+                    buffer.WriteInt32((int)StackItemType.Pointer);
+                    buffer.WriteNil();
                     break;
                 case NeoArray array:
+                    buffer.WriteInt32((int)(array is NeoStruct ? StackItemType.Struct : StackItemType.Array));
+                    buffer.WriteArrayHeader(array.Count);
+                    foreach (var item in array)
                     {
-                        var stackItemType = array is NeoStruct ? StackItemType.Struct : StackItemType.Array;
-                        stackItemTypeResolver.Serialize(ref writer, stackItemType, options);
-                        writer.WriteArrayHeader(array.Count);
-                        for (int i = 0; i < array.Count; i++)
-                        {
-                            Serialize(ref writer, array[i], options);
-                        }
-                        break;
+                        state.Enter();
+                        try
+                        { SerializeItem(ref buffer, ref state, item, depth + 1); }
+                        finally { state.Exit(); }
                     }
+                    break;
                 default:
                     throw new MessagePackSerializationException($"Invalid StackItem {value.GetType()}");
             }
         }
     }
+#pragma warning restore MsgPack104
 }

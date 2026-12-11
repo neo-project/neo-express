@@ -10,40 +10,44 @@
 
 using Neo;
 using Neo.IO;
-using System.Buffers;
 
 namespace MessagePack.Formatters.Neo.BlockchainToolkit
 {
-    public class UInt160Formatter : IMessagePackFormatter<UInt160?>
+    public sealed partial class UInt160Formatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, UInt160?>
     {
-        public static readonly UInt160Formatter Instance = new UInt160Formatter();
+        public void Initialize(MessagePackFormatterResolver resolver) { }
 
-        public UInt160 Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref UInt160? value)
         {
+            if (!buffer.TryPeek(out byte code))
+                throw new MessagePackSerializationException("Unexpected end of UInt160 value");
             // post RC3 serialization format of UInt160
-            if (reader.NextMessagePackType == MessagePackType.Binary)
+            if (code is 0xc4 or 0xc5 or 0xc6)
             {
-                var value = options.Resolver.GetFormatter<byte[]>()!.Deserialize(ref reader, options);
-                return new UInt160(value);
+                value = new UInt160(buffer.ReadBinary());
+                return;
             }
 
             // pre RC3 serialization format of UInt160
-            if (reader.NextMessagePackType == MessagePackType.Integer)
+            if (code <= 0x7f || code >= 0xe0 || code is >= 0xcc and <= 0xd3)
             {
-                var seq = reader.ReadRaw(UInt160.Length);
-                return new UInt160(seq.IsSingleSegment ? seq.FirstSpan : seq.ToArray());
+                var bytes = new byte[UInt160.Length];
+                for (int i = 0; i < bytes.Length; i++)
+                    bytes[i] = buffer.ReadByte();
+                value = new UInt160(bytes);
+                return;
             }
 
-            throw new MessagePackSerializationException($"Unexpected UInt160 MessagePack type {reader.NextMessagePackType}");
+            throw new MessagePackSerializationException($"Unexpected UInt160 MessagePack code {code}");
         }
 
-        public void Serialize(ref MessagePackWriter writer, UInt160? value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, UInt160? value)
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(value));
+            ArgumentNullException.ThrowIfNull(value);
 
-            var buffer = new byte[UInt160.Length];
-            value.Serialize(buffer);
-            writer.Write(buffer);
+            var bytes = new byte[UInt160.Length];
+            value.Serialize(bytes);
+            buffer.WriteBinary(bytes);
         }
     }
 }

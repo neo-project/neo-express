@@ -16,7 +16,7 @@ using System.Globalization;
 
 namespace NeoCli;
 
-internal static class NeoConsoleLogging
+public static class NeoConsoleLogging
 {
     public static IDisposable Start(TextWriter output)
     {

@@ -44,6 +44,7 @@ namespace build_tasks
         [Theory]
         [InlineData("rc1", "1.2.3-rc1")]
         [InlineData("", "1.2.3")]
+        [InlineData(" ", "1.2.3")]
         public void version_with_explicit_suffix_can_be_converted_to_string(string suffix, string expected)
         {
             var version = new NugetPackageVersion(1, 2, 3, suffix);

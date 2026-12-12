@@ -113,6 +113,8 @@ namespace NeoDebug.Neo3
 
         IReadOnlyList<StackItem> IApplicationEngine.ResultStack => ResultStack;
 
+        long IApplicationEngine.GasConsumed => FeeConsumed;
+
         IExecutionContext? IApplicationEngine.CurrentContext => CurrentContext == null
             ? null
             : new ExecutionContextAdapter(CurrentContext, _scriptIdMap);

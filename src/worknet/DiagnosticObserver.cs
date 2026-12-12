@@ -14,24 +14,38 @@ namespace NeoWorkNet;
 
 using KvpObserver = IObserver<KeyValuePair<string, object?>>;
 
-class DiagnosticObserver : IObserver<DiagnosticListener>
+class DiagnosticObserver : IObserver<DiagnosticListener>, IDisposable
 {
     readonly IReadOnlyDictionary<string, KvpObserver> observers;
+    readonly List<IDisposable> subscriptions = new();
+    bool disposed;
 
     public DiagnosticObserver(string name, KvpObserver observer)
     {
         observers = new Dictionary<string, KvpObserver>() { { name, observer } };
     }
 
-    public void OnCompleted() => throw new NotSupportedException();
+    public void OnCompleted() { }
 
     public void OnError(Exception error) => throw new NotSupportedException();
 
     public void OnNext(DiagnosticListener value)
     {
-        if (observers.TryGetValue(value.Name, out var observer))
+        lock (subscriptions)
         {
-            value.Subscribe(observer);
+            if (!disposed && observers.TryGetValue(value.Name, out var observer))
+                subscriptions.Add(value.Subscribe(observer));
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (subscriptions)
+        {
+            disposed = true;
+            foreach (var subscription in subscriptions)
+                subscription.Dispose();
+            subscriptions.Clear();
         }
     }
 }

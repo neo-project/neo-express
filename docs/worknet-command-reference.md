@@ -154,6 +154,10 @@ Options:
 Runs the branched blockchain locally. New blocks will be added to the chain every 15 seconds unless
 overridden with the `--seconds-per-block` option.
 
+`neo-worknet run` prints Neo system logs at Info level and above to standard output, alongside smart
+contract runtime logs. Transaction faults are reported on standard error. `--disable-log` disables
+verbose state-service diagnostics only.
+
 The node listens on RPC port `30332` and TCP port `30333` by default. Use `--rpc-port` and `--tcp-port`
 when those ports are already in use by another local node. The RPC and TCP ports must be different.
 

@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\NeoConsoleLogging.cs" Link="NeoConsoleLogging.cs" />
         <ProjectReference Include="..\bctklib\bctklib.csproj" />
     </ItemGroup>
 

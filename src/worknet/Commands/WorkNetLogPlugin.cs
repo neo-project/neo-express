@@ -29,25 +29,27 @@ class WorkNetLogPlugin : Plugin
     readonly List<WeakReference<ApplicationEngine>> engineRefs = new();
     NeoSystem? neoSystem;
     readonly IConsole console;
+    readonly DiagnosticObserver? diagnosticObserver;
+    readonly IDisposable? diagnosticSubscription;
 
     public WorkNetLogPlugin(IConsole console, Action<string, object?>? diagnosticWriter = null)
     {
         if (diagnosticWriter is not null)
         {
             var stateServiceObserver = new KeyValuePairObserver(diagnosticWriter);
-            var diagnosticObserver = new DiagnosticObserver(StateServiceStore.LoggerCategory, stateServiceObserver);
-            DiagnosticListener.AllListeners.Subscribe(diagnosticObserver);
+            diagnosticObserver = new DiagnosticObserver(StateServiceStore.LoggerCategory, stateServiceObserver);
+            diagnosticSubscription = DiagnosticListener.AllListeners.Subscribe(diagnosticObserver);
         }
 
         this.console = console;
         Blockchain.Committing += OnCommitting;
         ApplicationEngine.InstanceHandler += OnApplicationEngineCreated;
-        Neo.Utility.Logging += OnNeoUtilityLog;
     }
 
     public override void Dispose()
     {
-        Neo.Utility.Logging -= OnNeoUtilityLog;
+        diagnosticSubscription?.Dispose();
+        diagnosticObserver?.Dispose();
         ApplicationEngine.InstanceHandler -= OnApplicationEngineCreated;
         lock (engineLock)
         {
@@ -103,11 +105,6 @@ class WorkNetLogPlugin : Plugin
 
 
         console.WriteLine($"{Magenta(GetContractName(args.ScriptHash))} Log: \"{Cyan(args.Message)}\" {container}");
-    }
-
-    void OnNeoUtilityLog(string source, LogLevel level, object message)
-    {
-        console.WriteLine($"{DateTimeOffset.Now:HH:mm:ss.ff} {source} {level} {message}");
     }
 
     void OnCommitting(NeoSystem system, Block block, DataCache snapshot, IReadOnlyList<Blockchain.ApplicationExecuted> applicationExecutedList)

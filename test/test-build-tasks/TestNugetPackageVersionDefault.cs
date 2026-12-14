@@ -16,28 +16,87 @@ namespace build_tasks
     public class TestNugetPackageVersionDefault
     {
         [Fact]
-        public void compare_against_default_does_not_throw()
+        public void default_version_can_be_converted_to_string()
         {
-            var def = default(NugetPackageVersion); // Suffix is null
-            var zero = new NugetPackageVersion(0, 0, 0); // Suffix is ""
+            var version = default(NugetPackageVersion);
 
-            Assert.Equal(0, zero.CompareTo(def));
-            Assert.Equal(0, def.CompareTo(zero));
-            Assert.Equal(0, def.CompareTo(def));
-            Assert.True(def == def);
+            Assert.Equal("0.0.0", version.ToString());
         }
 
         [Fact]
-        public void equals_and_gethashcode_agree_with_the_equality_operator_for_default()
+        public void failed_parse_result_can_be_converted_to_string()
         {
-            var def = default(NugetPackageVersion); // Suffix is null
-            var zero = new NugetPackageVersion(0, 0, 0); // Suffix is ""
+            Assert.False(NugetPackageVersion.TryParse("invalid", out var version));
 
+            Assert.Equal("0.0.0", version.ToString());
+        }
+
+        [Theory]
+        [InlineData(0, 0, 0, "0.0.0")]
+        [InlineData(1, 2, 3, "1.2.3")]
+        public void version_without_suffix_can_be_converted_to_string(int major, int minor, int patch, string expected)
+        {
+            var version = new NugetPackageVersion(major, minor, patch);
+
+            Assert.Equal(expected, version.ToString());
+        }
+
+        [Theory]
+        [InlineData("rc1", "1.2.3-rc1")]
+        [InlineData("", "1.2.3")]
+        [InlineData(" ", "1.2.3")]
+        public void version_with_explicit_suffix_can_be_converted_to_string(string suffix, string expected)
+        {
+            var version = new NugetPackageVersion(1, 2, 3, suffix);
+
+            Assert.Equal(expected, version.ToString());
+        }
+
+        [Fact]
+        public void default_versions_are_equal()
+        {
+            var first = default(NugetPackageVersion);
+            var second = default(NugetPackageVersion);
+
+            Assert.Equal(0, first.CompareTo(second));
+            Assert.True(first == second);
+            Assert.False(first != second);
+            Assert.True(first.Equals(second));
+            Assert.True(second.Equals(first));
+            Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        }
+
+        [Fact]
+        public void default_version_equals_zero_version()
+        {
+            var def = default(NugetPackageVersion);
+            var zero = new NugetPackageVersion(0, 0, 0, "");
+
+            Assert.Equal(0, def.CompareTo(zero));
+            Assert.Equal(0, zero.CompareTo(def));
             Assert.True(def == zero);
-            Assert.True(def.Equals(zero));        // must agree with ==
+            Assert.True(zero == def);
+            Assert.False(def != zero);
+            Assert.False(zero != def);
+            Assert.True(def.Equals(zero));
             Assert.True(zero.Equals(def));
-            Assert.Equal(zero.GetHashCode(), def.GetHashCode());
-            Assert.Equal(0, def.GetHashCode() - def.GetHashCode()); // does not throw
+            Assert.Equal(def.GetHashCode(), zero.GetHashCode());
+        }
+
+        [Fact]
+        public void default_version_does_not_equal_nonzero_version()
+        {
+            var def = default(NugetPackageVersion);
+            var one = new NugetPackageVersion(1, 0, 0);
+
+            Assert.True(def.CompareTo(one) < 0);
+            Assert.True(one.CompareTo(def) > 0);
+            Assert.False(def == one);
+            Assert.False(one == def);
+            Assert.True(def != one);
+            Assert.True(one != def);
+            Assert.False(def.Equals(one));
+            Assert.False(one.Equals(def));
         }
 
         [Fact]
@@ -46,8 +105,11 @@ namespace build_tasks
             var upper = new NugetPackageVersion(1, 2, 3, "RC1");
             var lower = new NugetPackageVersion(1, 2, 3, "rc1");
 
+            Assert.Equal(0, upper.CompareTo(lower));
             Assert.True(upper == lower);
-            Assert.True(upper.Equals(lower));     // must agree with ==
+            Assert.False(upper != lower);
+            Assert.True(upper.Equals(lower));
+            Assert.True(lower.Equals(upper));
             Assert.Equal(upper.GetHashCode(), lower.GetHashCode());
         }
     }

@@ -32,7 +32,7 @@ namespace Neo.BuildTasks
         public override string ToString()
         {
             var core = $"{Major}.{Minor}.{Patch}";
-            return Suffix.Length == 0 ? core : core + $"-{Suffix}";
+            return string.IsNullOrWhiteSpace(Suffix) ? core : $"{core}-{Suffix}";
         }
 
         public static bool TryParse(string input, out NugetPackageVersion version)

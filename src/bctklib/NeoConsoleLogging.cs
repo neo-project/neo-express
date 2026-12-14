@@ -52,7 +52,7 @@ public static class NeoConsoleLogging
         {
             lock (gate)
             {
-                // Neo retains its category loggers even after the factory is reset.
+                // Neo keeps the category loggers it has already created, and they can still emit after this sink is disposed.
                 writer = null;
             }
         }

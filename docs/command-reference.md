@@ -108,6 +108,9 @@ index defaults to 0, indicating the first consensus node. So for a single node b
 the user can simply call `neo-express run`. Note, each node of a multi-node blockchain network must
 be run separately.
 
+`neoxp run` prints Neo system logs at Info level and above to standard output, alongside smart contract
+runtime logs. Transaction faults are reported on standard error.
+
 When the blockchain is run, the user can specify how often a new block is minted. By default, a new
 block is minted every 15 seconds. If the user would like to run at a different rate, they can specify
 how many seconds per block via the `--seconds-per-block` argument. Additionally, the default seconds

@@ -18,6 +18,7 @@ using Neo.Persistence;
 using Neo.Plugins;
 using Neo.Plugins.DBFTPlugin;
 using Neo.Plugins.RpcServer;
+using NeoCli;
 using NeoWorkNet.Models;
 using System.IO.Abstractions;
 using System.Net;
@@ -53,6 +54,7 @@ partial class RunCommand
     {
         try
         {
+            using var logging = NeoConsoleLogging.Start(console.Out);
             var (filename, worknet) = await fs.LoadWorknetAsync(app).ConfigureAwait(false);
             var dataDir = fs.GetExistingWorknetDataDirectory(filename);
 

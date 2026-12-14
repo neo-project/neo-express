@@ -109,6 +109,8 @@ namespace test.neodebug
             Assert.Equal(VMState.HALT, iface.State);
             Assert.Single(iface.ResultStack);
             Assert.Equal(3, (int)iface.ResultStack[0].GetInteger());
+            Assert.True(engine.FeeConsumed > 0);
+            Assert.Equal(engine.FeeConsumed, iface.GasConsumed);
         }
 
         [Fact]

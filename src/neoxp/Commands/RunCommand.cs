@@ -9,6 +9,7 @@
 // modifications are permitted.
 
 using McMaster.Extensions.CommandLineUtils;
+using NeoCli;
 
 namespace NeoExpress.Commands
 {
@@ -55,6 +56,7 @@ namespace NeoExpress.Commands
         {
             try
             {
+                using var logging = NeoConsoleLogging.Start(console.Out);
                 await ExecuteAsync(console, token);
                 return 0;
             }

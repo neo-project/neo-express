@@ -34,12 +34,10 @@ namespace NeoExpress.Node
 
             Blockchain.Committing += OnCommitting;
             ApplicationEngine.InstanceHandler += OnApplicationEngineCreated;
-            Neo.Utility.Logging += OnNeoUtilityLog;
         }
 
         public override void Dispose()
         {
-            Neo.Utility.Logging -= OnNeoUtilityLog;
             ApplicationEngine.InstanceHandler -= OnApplicationEngineCreated;
             List<WeakReference<ApplicationEngine>> refs;
             lock (engineLock)
@@ -98,11 +96,6 @@ namespace NeoExpress.Node
                 ? string.Empty
                 : $" [{args.ScriptContainer.GetType().Name}]";
             console.WriteLine($"\x1b[35m{GetContractName(args.ScriptHash)}\x1b[0m Log: \x1b[96m\"{args.Message}\"\x1b[0m{container}");
-        }
-
-        void OnNeoUtilityLog(string source, LogLevel level, object message)
-        {
-            console.WriteLine($"{DateTimeOffset.Now:HH:mm:ss.ff} {source} {level} {message}");
         }
 
         void OnCommitting(NeoSystem system, Block block, DataCache snapshot, IReadOnlyList<Blockchain.ApplicationExecuted> applicationExecutedList)

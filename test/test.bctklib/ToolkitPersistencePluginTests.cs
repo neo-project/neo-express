@@ -195,11 +195,11 @@ namespace test.bctklib
                 .Should().Equal(tx1.Hash, tx2.Hash, tx2.Hash);
         }
 
-        static void Invoke(ToolkitPersistencePlugin plugin, string name, params object?[] args)
+        internal static void Invoke(ToolkitPersistencePlugin plugin, string name, params object?[] args)
             => (typeof(ToolkitPersistencePlugin).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new InvalidOperationException($"{name} not found")).Invoke(plugin, args);
 
-        static Transaction MakeTx(uint nonce) => new()
+        internal static Transaction MakeTx(uint nonce) => new()
         {
             Nonce = nonce,
             ValidUntilBlock = 100,
@@ -212,6 +212,11 @@ namespace test.bctklib
         // ApplicationExecuted only has an internal ctor over a real engine; run a
         // RET or THROW script and attach notifications through the engine's private list.
         static Blockchain.ApplicationExecuted MakeAppExec(Transaction? tx, bool fault, int notifCount)
+            => MakeAppExec(tx, fault, Enumerable.Range(0, notifCount)
+                .Select(_ => new NotifyEventArgs(tx, ContractA, "Transfer", new NeoArray()))
+                .ToArray());
+
+        internal static Blockchain.ApplicationExecuted MakeAppExec(Transaction? tx, bool fault, params NotifyEventArgs[] notifications)
         {
             var settings = DeployedContractFixture.Default;
             using var store = new MemoryStore();
@@ -222,11 +227,8 @@ namespace test.bctklib
             engine.Execute();
             engine.State.Should().Be(fault ? VMState.FAULT : VMState.HALT);
 
-            var notifications = Enumerable.Range(0, notifCount)
-                .Select(_ => new NotifyEventArgs(tx, ContractA, "Transfer", new NeoArray()))
-                .ToList();
             (typeof(ApplicationEngine).GetField("notifications", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?? throw new InvalidOperationException("notifications field not found")).SetValue(engine, notifications);
+                ?? throw new InvalidOperationException("notifications field not found")).SetValue(engine, notifications.ToList());
 
             return (Blockchain.ApplicationExecuted)Activator.CreateInstance(
                 typeof(Blockchain.ApplicationExecuted), BindingFlags.Instance | BindingFlags.NonPublic,

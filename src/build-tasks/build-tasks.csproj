@@ -58,7 +58,7 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.12.2" PrivateAssets="All" />
+        <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.13.1" PrivateAssets="All" />
         <PackageReference Include="PolySharp" Version="1.17.1">
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>

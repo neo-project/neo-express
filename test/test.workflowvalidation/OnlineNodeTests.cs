@@ -65,7 +65,9 @@ public class OnlineNodeTests
                         TargetInvocations++;
                     return Task.FromResult<JToken>(new JObject
                     {
-                        ["script"] = args[0], ["state"] = "HALT", ["gasconsumed"] = fee.ToString(),
+                        ["script"] = args[0],
+                        ["state"] = "HALT",
+                        ["gasconsumed"] = fee.ToString(),
                         ["stack"] = new JArray { new JObject { ["type"] = "Integer", ["value"] = "1000000000" } }
                     });
                 case "getblockcount":

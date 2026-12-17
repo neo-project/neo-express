@@ -364,7 +364,7 @@ public class ExpressNodeExtensionsTests
         return false;
     }
 
-    private sealed class StubExpressNode : IExpressNode
+    internal sealed class StubExpressNode : IExpressNode
     {
         public ProtocolSettings ProtocolSettings { get; }
 
@@ -393,7 +393,14 @@ public class ExpressNodeExtensionsTests
 
         public Task<IExpressNode.CheckpointMode> CreateCheckpointAsync(string checkPointPath) => throw new NotSupportedException();
 
-        public Task<RpcInvokeResult> InvokeAsync(Script script, Signer? signer = null) => Task.FromResult(InvokeResult);
+        public List<(Script Script, Signer? Signer)> Invocations { get; } = new();
+        public List<(UInt160 Account, WitnessScope Scope)> Submissions { get; } = new();
+
+        public Task<RpcInvokeResult> InvokeAsync(Script script, Signer? signer = null)
+        {
+            Invocations.Add((script, signer));
+            return Task.FromResult(InvokeResult);
+        }
 
         public Task FastForwardAsync(uint blockCount, TimeSpan timestampDelta) => throw new NotSupportedException();
 
@@ -407,6 +414,7 @@ public class ExpressNodeExtensionsTests
 
         public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false)
         {
+            Submissions.Add((accountHash, witnessScope));
             CapturedScript = script;
             CapturedAdditionalGas = additionalGas;
             CapturedPadInvokeEstimate = padInvokeEstimate;

@@ -20,6 +20,28 @@ namespace test.workflowvalidation;
 public class BatchCommandParserTests
 {
     [Fact]
+    public void Contract_run_binds_force()
+    {
+        using var app = new CommandLineApplication<BatchCommand.BatchFileCommands>();
+        app.Conventions.UseDefaultConventions();
+        var result = app.Parse("contract", "run", "gas", "symbol", "--account", "genesis", "--force");
+        var run = result.SelectedCommand.Should()
+            .BeOfType<CommandLineApplication<BatchCommand.BatchFileCommands.Contract.Run>>().Subject;
+        run.Model.Force.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Contract_invoke_binds_force()
+    {
+        using var app = new CommandLineApplication<BatchCommand.BatchFileCommands>();
+        app.Conventions.UseDefaultConventions();
+        var result = app.Parse("contract", "invoke", "call.json", "genesis", "--force");
+        var invoke = result.SelectedCommand.Should()
+            .BeOfType<CommandLineApplication<BatchCommand.BatchFileCommands.Contract.Invoke>>().Subject;
+        invoke.Model.Force.Should().BeTrue();
+    }
+
+    [Fact]
     public void Validation_detects_a_batch_line_missing_a_required_argument()
     {
         var app = new CommandLineApplication<BatchCommand.BatchFileCommands>();

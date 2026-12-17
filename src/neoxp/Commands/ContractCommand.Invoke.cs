@@ -43,6 +43,9 @@ namespace NeoExpress.Commands
             [Option(Description = "Invoke contract for results (does not cost GAS)")]
             internal bool Results { get; init; } = false;
 
+            [Option("--force", Description = "Skip the preflight check. A faulted transaction may consume GAS.")]
+            internal bool Force { get; init; }
+
             [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the contract invocation")]
             internal decimal AdditionalGas { get; init; } = 0;
 
@@ -78,7 +81,7 @@ namespace NeoExpress.Commands
                     else
                     {
                         var password = chainManager.Chain.ResolvePassword(Account, Password);
-                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas);
+                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas, Force);
                     }
 
                     return 0;

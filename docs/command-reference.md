@@ -383,6 +383,8 @@ Arguments:
                                       Global.
   -r|--results                        Invoke contract for results (does not cost
                                       GAS)
+  --force                             Skip the preflight check. A faulted
+                                      transaction may consume GAS.
   -g|--gas                            Additional GAS to apply to the contract
                                       invocation
   -p|--password <PASSWORD>            password to use for NEP-2/NEP-6 account
@@ -402,6 +404,12 @@ for changes, a signed account must be specified and any results returned by the 
 immediately. For scripts submitted for changes, a transaction ID is returned and the execution results can 
 be retrieved via the `show transaction` command (described below).
 
+Before submitting a transaction, `contract invoke` simulates the script with the signing account and
+witness scope. If the VM reports `FAULT`, the command exits with an error without submitting the
+transaction. Use `--force` to skip this check and attempt submission anyway. A faulted transaction
+may consume GAS. A successful simulation does not guarantee that the transaction will succeed when
+persisted. `--results` never submits a transaction, even with `--force`.
+
 ### neoxp contract run
 
 ```
@@ -416,6 +424,8 @@ Arguments:
                                       Global.
   -r|--results                        Invoke contract for results (does not cost
                                       GAS)
+  --force                             Skip the preflight check. A faulted
+                                      transaction may consume GAS.
   -g|--gas                            Additional GAS to apply to the contract
                                       invocation
   -p|--password <PASSWORD>            password to use for NEP-2/NEP-6 account
@@ -426,6 +436,9 @@ Arguments:
 <Method>: Contract method to invoke
 <Arguments>: Arguments to pass to the invoked method
 ```
+
+`contract run` uses the same [preflight check](#neoxp-contract-invoke) as `contract invoke`.
+Both commands also support `--force` in batch files.
 
 Like `contract invoke`, the `contract run` command generates a script and submits it to the Neo-Express
 blockchain network as a transaction either for results or changes. However, unlike `contract invoke`,

@@ -27,7 +27,7 @@ Options:
                       Default value is: 0.
   -f|--force          Overwrite existing data
   --disable-log       Disable verbose data logging
-  --gas <GAS>         Amount of GAS to seed the consensus account with (Default: 10000)
+  --gas <GAS>         GAS per consensus account (default: 10,000; skipped if the committee cannot fund the default)
   -?|-h|--help        Show help information.
 ```
 
@@ -59,11 +59,12 @@ file an issue in our [GitHub repo](https://github.com/neo-project/neo-express/is
 
 ### Consensus account funding
 
-When a worknet is created (and whenever it is reset), the generated consensus account is seeded
-with 10,000 GAS by default, configurable with the `--gas` option, so contracts can be deployed
-and invoked on the branch immediately, without waiting for committee emission to accrue. The seed
-uses a native GAS transfer from the current committee account to the generated consensus account, so
-the GAS total supply is unchanged. Use `--gas 0` to disable seeding.
+By default, `create` and `reset` transfer 10,000 GAS from the original committee to each consensus
+account to cover transaction fees. If the committee cannot fund all accounts, WorkNet warns and
+continues without seeding any of them. Native transfers leave the total GAS supply unchanged.
+
+Use `--gas 0` to disable seeding without a warning. An explicit positive amount, including
+`--gas 10000`, must be funded in full or the command fails.
 
 ## neo-worknet fastfwd
 
@@ -123,7 +124,7 @@ Usage: neo-worknet reset [options]
 
 Options:
   -f|--force    Overwrite existing data
-  --gas <GAS>   Amount of GAS to seed the consensus account with (Default: 10000)
+  --gas <GAS>   GAS per consensus account (default: 10,000; skipped if the committee cannot fund the default)
   -?|-h|--help  Show help information.
   --input       Path to .neo-worknet data file
 ```

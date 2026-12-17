@@ -61,8 +61,10 @@ class CreateCommand
     [Option("--disable-log", Description = "Disable verbose data logging")]
     internal bool DisableLog { get; set; }
 
-    [Option("--gas", Description = "Amount of GAS to seed the consensus account with (Default: 10000)")]
-    internal decimal Gas { get; init; } = DEFAULT_GAS_SEED;
+    internal const string GAS_HELP = "GAS per consensus account (default: 10,000; skipped if the committee cannot fund the default)";
+
+    [Option("--gas", Description = GAS_HELP)]
+    internal decimal? Gas { get; init; }
 
     internal async Task<int> OnExecuteAsync(CommandLineApplication app, IConsole console)
     {
@@ -75,7 +77,7 @@ class CreateCommand
                 DiagnosticListener.AllListeners.Subscribe(diagnosticObserver);
             }
 
-            ArgumentOutOfRangeException.ThrowIfNegative(Gas, nameof(Gas));
+            ArgumentOutOfRangeException.ThrowIfNegative(Gas.GetValueOrDefault(), nameof(Gas));
 
             if (!TryParseRpcUri(RpcUri, out var uri))
             {
@@ -128,7 +130,7 @@ class CreateCommand
                 using (var stateStore = new StateServiceStore(uri, branchInfo, db))
                 using (var trackStore = new PersistentTrackingStore(db, stateStore))
                 {
-                    InitializeStore(trackStore, Gas, new[] { consensusAccount }, branchInfo.ProtocolSettings);
+                    InitializeStore(trackStore, Gas, new[] { consensusAccount }, branchInfo.ProtocolSettings, console.Error);
                 }
 
                 fs.WriteWorknetOwnerMarker(tempData, filename);
@@ -190,15 +192,15 @@ class CreateCommand
     }
 
     internal static void InitializeStore(IStore store, params WalletAccount[] consensusAccounts)
-        => InitializeStore(store, DEFAULT_GAS_SEED, consensusAccounts, ProtocolSettings.Default);
+        => InitializeStore(store, null, consensusAccounts, ProtocolSettings.Default);
 
     internal static void InitializeStore(IStore store, IEnumerable<WalletAccount> consensusAccounts)
-        => InitializeStore(store, DEFAULT_GAS_SEED, consensusAccounts, ProtocolSettings.Default);
+        => InitializeStore(store, null, consensusAccounts, ProtocolSettings.Default);
 
-    internal static void InitializeStore(IStore store, decimal gasSeed, IEnumerable<WalletAccount> consensusAccounts)
+    internal static void InitializeStore(IStore store, decimal? gasSeed, IEnumerable<WalletAccount> consensusAccounts)
         => InitializeStore(store, gasSeed, consensusAccounts, ProtocolSettings.Default);
 
-    internal static void InitializeStore(IStore store, decimal gasSeed, IEnumerable<WalletAccount> consensusAccounts, ProtocolSettings settings)
+    internal static void InitializeStore(IStore store, decimal? gasSeed, IEnumerable<WalletAccount> consensusAccounts, ProtocolSettings settings, TextWriter? error = null)
     {
         const byte Prefix_Block = 5;
         const byte Prefix_BlockHash = 9;
@@ -206,7 +208,8 @@ class CreateCommand
         const byte Prefix_Committee = 14;
         const byte Prefix_CurrentBlock = 12;
 
-        var keys = consensusAccounts
+        var accounts = consensusAccounts as WalletAccount[] ?? consensusAccounts.ToArray();
+        var keys = accounts
             .Select(a => a.GetKey()?.PublicKey ?? throw new InvalidOperationException("Consensus account is missing a private key"))
             .ToArray();
         var signerCount = (keys.Length * 2 / 3) + 1;
@@ -236,12 +239,20 @@ class CreateCommand
         // immediately (contract deploys and invokes) instead of being read-only until
         // committee emission slowly accrues. The GAS is transferred from the current
         // committee account, so total supply is unchanged.
-        if (gasSeed > 0)
+        var gas = gasSeed ?? DEFAULT_GAS_SEED;
+        if (gas > 0)
         {
-            var seedAmount = (BigInteger)(gasSeed * 100_000_000m); // GAS has 8 decimals
-            foreach (var account in consensusAccounts)
+            var seedAmount = (BigInteger)(gas * 100_000_000m); // GAS has 8 decimals
+            if (gasSeed is null && NativeContract.GAS.BalanceOf(snapshot, sourceAccount) < seedAmount * accounts.Length)
             {
-                TransferGas(snapshot, settings, sourceAccount, account.ScriptHash, seedAmount);
+                (error ?? Console.Error).WriteLine("Warning: The committee has insufficient GAS. Skipping the default GAS seed.");
+            }
+            else
+            {
+                foreach (var account in accounts)
+                {
+                    TransferGas(snapshot, settings, sourceAccount, account.ScriptHash, seedAmount);
+                }
             }
         }
 

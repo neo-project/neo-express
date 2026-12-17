@@ -49,12 +49,13 @@ public class ContractInvocationTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Halt_submits_once_with_simulated_signer(bool value)
+    [InlineData(true, 4_321_098_765L)]
+    [InlineData(false, 0L)]
+    public async Task Halt_submits_once_with_simulated_signer(bool value, long gasConsumed)
     {
         using var executor = CreateExecutor();
         node.InvokeResult.State = VMState.HALT;
+        node.InvokeResult.GasConsumed = gasConsumed;
         node.InvokeResult.Stack = new Neo.VM.Types.StackItem[] { value };
 
         await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.Global, 1.25m);
@@ -66,6 +67,7 @@ public class ContractInvocationTests
         simulation.Signer!.Account.Should().Be(submission.Account);
         simulation.Signer.Scopes.Should().Be(submission.Scope);
         submission.Scope.Should().Be(WitnessScope.Global);
+        submission.EstimatedSystemFee.Should().Be(gasConsumed);
         node.CapturedAdditionalGas.Should().Be(1.25m);
         output.ToString().Should().Contain(UInt256.Zero.ToString());
     }
@@ -79,7 +81,7 @@ public class ContractInvocationTests
         await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.None, force: true);
 
         node.Invocations.Should().BeEmpty();
-        node.Submissions.Should().ContainSingle();
+        node.Submissions.Should().ContainSingle().Which.EstimatedSystemFee.Should().BeNull();
         node.CapturedScript.Should().BeSameAs(script);
     }
 

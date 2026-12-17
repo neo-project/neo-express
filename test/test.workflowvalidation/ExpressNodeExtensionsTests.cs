@@ -394,7 +394,7 @@ public class ExpressNodeExtensionsTests
         public Task<IExpressNode.CheckpointMode> CreateCheckpointAsync(string checkPointPath) => throw new NotSupportedException();
 
         public List<(Script Script, Signer? Signer)> Invocations { get; } = new();
-        public List<(UInt160 Account, WitnessScope Scope)> Submissions { get; } = new();
+        public List<(UInt160 Account, WitnessScope Scope, long? EstimatedSystemFee)> Submissions { get; } = new();
 
         public Task<RpcInvokeResult> InvokeAsync(Script script, Signer? signer = null)
         {
@@ -412,9 +412,9 @@ public class ExpressNodeExtensionsTests
 
         public int LogsUntilHalt { get; set; }
 
-        public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false)
+        public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, long? estimatedSystemFee = null)
         {
-            Submissions.Add((accountHash, witnessScope));
+            Submissions.Add((accountHash, witnessScope, estimatedSystemFee));
             CapturedScript = script;
             CapturedAdditionalGas = additionalGas;
             CapturedPadInvokeEstimate = padInvokeEstimate;

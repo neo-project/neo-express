@@ -609,7 +609,7 @@ public class ExpressChainManagerCheckpointTests
 
         public Task<RpcInvokeResult> InvokeAsync(Script script, Signer? signer = null) => throw new NotSupportedException();
 
-        public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false) => throw new NotSupportedException();
+        public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, long? estimatedSystemFee = null) => throw new NotSupportedException();
 
         public Task<UInt256> SubmitOracleResponseAsync(OracleResponse response, IReadOnlyList<ECPoint> oracleNodes) => throw new NotSupportedException();
 

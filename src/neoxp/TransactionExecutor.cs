@@ -342,6 +342,7 @@ namespace NeoExpress
                 throw new Exception($"{accountName} account not found.");
             }
 
+            long? estimatedSystemFee = null;
             if (!force)
             {
                 var result = await expressNode.InvokeAsync(script, CreateSigner(accountHash, witnessScope)).ConfigureAwait(false);
@@ -350,9 +351,12 @@ namespace NeoExpress
                     var detail = string.IsNullOrWhiteSpace(result.Exception) ? string.Empty : $": {result.Exception}";
                     throw new InvalidOperationException($"Invocation simulation returned FAULT; transaction not submitted{detail}");
                 }
+
+                estimatedSystemFee = result.GasConsumed;
             }
 
-            var txHash = await expressNode.ExecuteAsync(wallet, accountHash, witnessScope, script, additionalGas).ConfigureAwait(false);
+            var txHash = await expressNode.ExecuteAsync(wallet, accountHash, witnessScope, script, additionalGas,
+                estimatedSystemFee: estimatedSystemFee).ConfigureAwait(false);
             await writer.WriteTxHashAsync(txHash, "Invocation", json).ConfigureAwait(false);
         }
 

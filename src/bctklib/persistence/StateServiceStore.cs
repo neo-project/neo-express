@@ -48,13 +48,17 @@ namespace Neo.BlockchainToolkit.Persistence
         const byte RoleMgmt_Prefix_Oracle = (byte)Role.Oracle;
         const byte RoleMgmt_Prefix_StateValidator = (byte)Role.StateValidator;
 
+        const byte TemporaryStorage_Prefix_Record = 0x01;
+        const byte TemporaryStorage_Prefix_ValidTill = 0x02;
+
         private static readonly IReadOnlyDictionary<int, IReadOnlyList<byte>> contractSeekMap = new Dictionary<int, IReadOnlyList<byte>>()
         {
             { NativeContract.ContractManagement.Id, new [] { ContractMgmt_Prefix_Contract, ContractMgmt_Prefix_ContractHash } },
             { NativeContract.NEO.Id, new [] { NEO_Prefix_Candidate, NEO_Prefix_GasPerBlock } },
             { NativeContract.Oracle.Id, new [] { Oracle_Prefix_Request } },
             { NativeContract.Policy.Id, new [] { Policy_Prefix_BlockedAccount, Policy_Prefix_WhitelistedFeeContracts } },
-            { NativeContract.RoleManagement.Id, new [] { RoleMgmt_Prefix_NeoFSAlphabetNode, RoleMgmt_Prefix_Oracle, RoleMgmt_Prefix_StateValidator } }
+            { NativeContract.RoleManagement.Id, new [] { RoleMgmt_Prefix_NeoFSAlphabetNode, RoleMgmt_Prefix_Oracle, RoleMgmt_Prefix_StateValidator } },
+            { NativeContract.TemporaryStorage.Id, new [] { TemporaryStorage_Prefix_Record, TemporaryStorage_Prefix_ValidTill } }
         };
 
         readonly RpcClient rpcClient;

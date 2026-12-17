@@ -22,7 +22,7 @@ public class CommandReferenceTests
         var commandReference = File.ReadAllText(Path.Combine(repositoryRoot, "docs", "command-reference.md"));
 
         commandReference.Should().Contain("-g|--gas <GAS>");
-        commandReference.Should().Contain("Default: 1");
+        commandReference.Should().Contain("Default: 0");
         commandReference.Should().Contain("`--force` on the **same** hash");
         commandReference.Should().Contain("ContractManagement.Update");
         commandReference.Should().Contain("VM exception message");

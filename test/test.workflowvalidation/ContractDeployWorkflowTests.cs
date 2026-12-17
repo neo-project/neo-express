@@ -34,6 +34,47 @@ namespace test.workflowvalidation;
 public class ContractDeployWorkflowTests
 {
     [Fact]
+    public void contract_deploy_and_update_default_to_zero_additional_gas()
+    {
+        new ContractCommand.Deploy(null!, null!).AdditionalGas.Should().Be(0m);
+        new ContractCommand.Update(null!, null!).AdditionalGas.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task default_deploy_and_update_cost_one_gas_less_than_explicit_one_gas()
+    {
+        var defaults = await RunBatchAsync(string.Empty);
+        var extra = await RunBatchAsync(" --gas 1");
+
+        (extra.deploy - defaults.deploy).Should().Be(100_000_000L);
+        (extra.update - defaults.update).Should().Be(100_000_000L);
+
+        static async Task<(long deploy, long update)> RunBatchAsync(string gasOption)
+        {
+            var nefPath = WriteContract();
+            var (_, manager, batch, root, nodePath) = CreateBatchCommand(nefPath);
+            try
+            {
+                var commands = new[]
+                {
+                    $"contract deploy {Path.GetFileName(nefPath)} genesis{gasOption}",
+                    $"contract update \"DevHawk Registrar\" {Path.GetFileName(nefPath)} genesis{gasOption}"
+                };
+                await batch.ExecuteAsync(root, commands, TextWriter.Null, manager, chainFilename: string.Empty);
+
+                using var node = manager.GetExpressNode();
+                var deploy = await node.GetBlockAsync(1u);
+                var update = await node.GetBlockAsync(2u);
+                return (deploy.Transactions.Single().SystemFee, update.Transactions.Single().SystemFee);
+            }
+            finally
+            {
+                Cleanup(nodePath, Path.GetDirectoryName(nefPath)!);
+            }
+        }
+    }
+
+    [Fact]
     public async Task batch_deploy_forwards_additional_gas()
     {
         var nefPath = WriteContract();

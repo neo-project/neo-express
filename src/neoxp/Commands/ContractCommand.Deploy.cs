@@ -47,8 +47,8 @@ namespace NeoExpress.Commands
             [Option(Description = "Password to use for NEP-2/NEP-6 account")]
             internal string Password { get; init; } = string.Empty;
 
-            [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the deployment (covers fee-estimation shortfall)")]
-            internal decimal AdditionalGas { get; init; } = 1;
+            [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional system fee in GAS above the 0.1 GAS estimation margin (default: 0, not refunded)")]
+            internal decimal AdditionalGas { get; init; } = 0;
 
             [Option(Description = "Path to neo-express data file")]
             internal string Input { get; init; } = string.Empty;

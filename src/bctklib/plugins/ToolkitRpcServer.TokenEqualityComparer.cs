@@ -12,9 +12,9 @@ namespace Neo.BlockchainToolkit.Plugins
 {
     public static partial class ToolkitRpcServer
     {
-        class TokenEqualityComparer : IEqualityComparer<(UInt160 scriptHash, ReadOnlyMemory<byte> tokenId)>
+        public sealed class TokenEqualityComparer : IEqualityComparer<(UInt160 scriptHash, ReadOnlyMemory<byte> tokenId)>
         {
-            public static TokenEqualityComparer Instance = new();
+            public static readonly TokenEqualityComparer Instance = new();
 
             private TokenEqualityComparer() { }
 

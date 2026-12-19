@@ -70,7 +70,7 @@ public class BatchCommandParserTests
     [Theory]
     [InlineData("deploy")]
     [InlineData("update")]
-    public void Contract_write_commands_default_additional_gas_to_one(string verb)
+    public void Contract_write_commands_default_additional_gas_to_zero(string verb)
     {
         var app = new CommandLineApplication<BatchCommand.BatchFileCommands>();
         app.Conventions.UseDefaultConventions();
@@ -83,7 +83,7 @@ public class BatchCommandParserTests
         var gas = verb == "deploy"
             ? ((CommandLineApplication<BatchCommand.BatchFileCommands.Contract.Deploy>)result.SelectedCommand).Model.AdditionalGas
             : ((CommandLineApplication<BatchCommand.BatchFileCommands.Contract.Update>)result.SelectedCommand).Model.AdditionalGas;
-        gas.Should().Be(1m);
+        gas.Should().Be(0m);
     }
 
     [Theory]

@@ -128,8 +128,8 @@ namespace NeoExpress.Commands
                     [Option(Description = "Deploy contract regardless of name conflict")]
                     internal bool Force { get; }
 
-                    [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the contract deployment")]
-                    internal decimal AdditionalGas { get; init; } = 1;
+                    [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional system fee in GAS above the 0.1 GAS estimation margin (default: 0, not refunded)")]
+                    internal decimal AdditionalGas { get; init; } = 0;
                 }
 
                 [Command("download")]
@@ -230,8 +230,8 @@ namespace NeoExpress.Commands
                     [Option(Description = "Data parameter for update method on contract (Format: JSON)")]
                     internal string Data { get; init; } = string.Empty;
 
-                    [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the contract update")]
-                    internal decimal AdditionalGas { get; init; } = 1;
+                    [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional system fee in GAS above the 0.1 GAS estimation margin (default: 0, not refunded)")]
+                    internal decimal AdditionalGas { get; init; } = 0;
                 }
             }
 

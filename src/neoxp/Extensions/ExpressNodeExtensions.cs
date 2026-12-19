@@ -292,7 +292,7 @@ namespace NeoExpress
                                                       UInt160 accountHash,
                                                       WitnessScope witnessScope,
                                                       object? data = null,
-                                                      decimal additionalGas = 1m)
+                                                      decimal additionalGas = 0m)
         {
             CheckNefFile(nefFile);
             // Native ContractManagement.Update only succeeds when the calling
@@ -321,7 +321,7 @@ namespace NeoExpress
                                                       UInt160 accountHash,
                                                       WitnessScope witnessScope,
                                                       ContractParameter? data,
-                                                      decimal additionalGas = 1m)
+                                                      decimal additionalGas = 0m)
         {
             CheckNefFile(nefFile);
 

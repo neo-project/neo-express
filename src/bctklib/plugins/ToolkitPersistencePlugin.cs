@@ -81,20 +81,12 @@ namespace Neo.BlockchainToolkit.Plugins
             while (iterator.Valid())
             {
                 var info = ParseNotification(iterator.GetKeySpan(), iterator.Value());
-                if ((contracts is null || contracts.Contains(info.Notification.ScriptHash))
-                    && MatchesEventName(eventNames, info.Notification.EventName))
+                if (NotificationFilter.Matches(info.Notification, contracts, eventNames))
                 {
                     yield return info;
                 }
                 _ = forward ? iterator.Next() : iterator.Prev();
             }
-
-            // eventNames can come from a HashSet<string> built with the default comparer, so
-            // compare the stored event name case-insensitively to match ExpressPersistencePlugin,
-            // which wraps caller-supplied event names in an OrdinalIgnoreCase set.
-            static bool MatchesEventName(IReadOnlySet<string>? eventNames, string eventName)
-                => eventNames is null
-                    || eventNames.Any(name => name.Equals(eventName, StringComparison.OrdinalIgnoreCase));
 
             static NotificationInfo ParseNotification(ReadOnlySpan<byte> key, byte[] value)
             {

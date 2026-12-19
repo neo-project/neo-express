@@ -154,6 +154,37 @@ public class ExpressPersistencePluginNotificationIndexTests
         }
     }
 
+    [Fact]
+    public void GetNotifications_matches_event_names_case_insensitively_for_default_sets()
+    {
+        var plugin = CreatePlugin();
+        try
+        {
+            var tx0 = MakeTx(676);
+            var block = MakeBlock(44, tx0);
+            var appExecs = new Blockchain.ApplicationExecuted[]
+            {
+                MakeAppExec(tx0, fault: false, notifCount: 1),
+            };
+
+            InvokeOnCommitting(plugin, block, appExecs);
+            InvokeOnCommitted(plugin, block);
+
+            var notifications = plugin.GetNotifications(
+                SeekDirection.Forward,
+                null,
+                new HashSet<string> { "transfer" }).ToList();
+
+            notifications.Should().ContainSingle();
+            notifications[0].notification.EventName.Should().Be("Transfer");
+        }
+        finally
+        {
+            plugin.RemoveFromPluginList();
+            plugin.Dispose();
+        }
+    }
+
     static ExpressPersistencePlugin CreatePlugin()
     {
         var plugin = new ExpressPersistencePlugin();

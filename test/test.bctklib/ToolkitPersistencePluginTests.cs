@@ -130,6 +130,18 @@ namespace test.bctklib
             result.Should().HaveCount(2);
         }
 
+        [Fact]
+        public void NotificationFilter_handles_null_default_and_ignore_case_sets()
+        {
+            var record = new NotificationRecord(ContractA, "Transfer", new NeoArray(), InventoryType.TX, UInt256.Zero);
+
+            NotificationFilter.Matches(record, null, null).Should().BeTrue();
+            NotificationFilter.Matches(record, new HashSet<UInt160> { ContractA }, new HashSet<string> { "transfer" }).Should().BeTrue();
+            NotificationFilter.Matches(record, new HashSet<UInt160> { ContractA }, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "TRANSFER" }).Should().BeTrue();
+            NotificationFilter.Matches(record, new HashSet<UInt160> { ContractB }, new HashSet<string> { "transfer" }).Should().BeFalse();
+            NotificationFilter.Matches(record, new HashSet<UInt160> { ContractA }, new HashSet<string> { "Mint" }).Should().BeFalse();
+        }
+
         // The backward direction walks the iterator with Prev() rather than Next();
         // pin that path so the reverse advance cannot regress.
         [Fact(Timeout = RocksDbTimeout)]

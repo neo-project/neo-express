@@ -114,6 +114,66 @@ public class StateServiceStoreExactReadTests
         rpcClient.Methods.Should().ContainSingle("findstates");
     }
 
+    [Theory]
+    [InlineData(0x01)]
+    [InlineData(0x02)]
+    public void Find_supports_temporary_storage_prefixes(byte prefix)
+    {
+        var contract = NativeContract.TemporaryStorage;
+        var key = new byte[] { prefix };
+        var rpcClient = new RecordingRpcClient((method, args) =>
+        {
+            method.Should().Be("findstates");
+            args[1].AsString().Should().Be(contract.Hash.ToString());
+            args[2].AsString().Should().Be(Convert.ToBase64String(key));
+            return new JObject { ["truncated"] = false, ["results"] = new JArray() };
+        });
+        var branchInfo = new BranchInfo(
+            ProtocolSettings.Default.Network,
+            ProtocolSettings.Default.AddressVersion,
+            1,
+            UInt256.Zero,
+            UInt256.Zero,
+            new[] { new ContractInfo(contract.Id, contract.Hash, "TemporaryStorage") });
+        using var store = new StateServiceStore(rpcClient, branchInfo);
+        var searchPrefix = StorageKey.CreateSearchPrefix(contract.Id, key);
+
+        store.Find(searchPrefix).Should().BeEmpty();
+        store.Find(searchPrefix).Should().BeEmpty();
+
+        rpcClient.Methods.Should().Equal("findstates");
+    }
+
+    [Fact]
+    public void Find_returns_cached_temporary_storage_records_and_rejects_unknown_prefixes()
+    {
+        var contract = NativeContract.TemporaryStorage;
+        var key = new byte[] { 0x01, 1, 0, 0, 0, 0x42 };
+        var value = new byte[] { 0x03, 0x04 };
+        var rpcClient = new RecordingRpcClient((method, _) => throw new InvalidOperationException(method));
+        var branchInfo = new BranchInfo(
+            ProtocolSettings.Default.Network,
+            ProtocolSettings.Default.AddressVersion,
+            1,
+            UInt256.Zero,
+            UInt256.Zero,
+            new[] { new ContractInfo(contract.Id, contract.Hash, "TemporaryStorage") });
+        var cache = new StateServiceStore.MemoryCacheClient();
+        using (var snapshot = cache.GetFoundStatesSnapshot(contract.Hash, key[0]))
+        {
+            snapshot.Add(key, value);
+            snapshot.Commit();
+        }
+        using var store = new StateServiceStore(rpcClient, cache, branchInfo);
+
+        var record = Assert.Single(store.Find(StorageKey.CreateSearchPrefix(contract.Id, new byte[] { 0x01 })));
+        record.Key.Should().Equal(StorageKey.CreateSearchPrefix(contract.Id, key));
+        record.Value.Should().Equal(value);
+        var unsupported = StorageKey.CreateSearchPrefix(contract.Id, new byte[] { 0x03 });
+        Assert.Throws<NotSupportedException>(() => store.Find(unsupported));
+        rpcClient.Methods.Should().BeEmpty();
+    }
+
     static StateServiceStore CreateStateServiceStore(
         int contractId,
         UInt160 contractHash,

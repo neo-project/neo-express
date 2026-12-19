@@ -93,7 +93,7 @@ namespace NeoExpress.Commands
                 else
                 {
                     var password = chainManager.Chain.ResolvePassword(Account, Password);
-                    await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas);
+                    await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas, force: true);
                 }
 
                 if (!Json)

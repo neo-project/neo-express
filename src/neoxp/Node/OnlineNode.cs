@@ -44,10 +44,15 @@ namespace NeoExpress.Node
         public ProtocolSettings ProtocolSettings { get; }
 
         public OnlineNode(ProtocolSettings settings, ExpressChain chain, ExpressConsensusNode node)
+            : this(settings, chain, new RpcClient(ExpressChainManager.GetRpcUri(chain, node), protocolSettings: settings))
+        {
+        }
+
+        internal OnlineNode(ProtocolSettings settings, ExpressChain chain, RpcClient rpcClient)
         {
             this.ProtocolSettings = settings;
             this.chain = chain;
-            rpcClient = new RpcClient(ExpressChainManager.GetRpcUri(chain, node), protocolSettings: settings);
+            this.rpcClient = rpcClient;
             consensusNodesKeys = new Lazy<KeyPair[]>(() => chain.GetConsensusNodeKeys());
             autoMine = ShouldAutoMine(chain);
         }
@@ -88,10 +93,12 @@ namespace NeoExpress.Node
                 block => rpcClient.SubmitBlockAsync(block.ToArray()));
         }
 
-        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false)
+        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, long? estimatedSystemFee = null)
         {
             var signers = new[] { new Signer { Account = accountHash, Scopes = witnessScope } };
-            var tm = await TransactionManager.MakeTransactionAsync(rpcClient, script, signers).ConfigureAwait(false);
+            var tm = estimatedSystemFee is long systemFee
+                ? await TransactionManager.MakeTransactionAsync(rpcClient, script, systemFee, signers).ConfigureAwait(false)
+                : await TransactionManager.MakeTransactionAsync(rpcClient, script, signers).ConfigureAwait(false);
 
             tm.Tx.SystemFee += NodeUtility.SystemFeeDelta(additionalGas, padInvokeEstimate);
 

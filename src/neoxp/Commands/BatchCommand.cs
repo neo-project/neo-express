@@ -213,7 +213,8 @@ namespace NeoExpress.Commands
                                         cmd.Model.Account,
                                         cmd.Model.Password,
                                         cmd.Model.WitnessScope,
-                                        cmd.Model.AdditionalGas).ConfigureAwait(false);
+                                        cmd.Model.AdditionalGas,
+                                        cmd.Model.Force).ConfigureAwait(false);
                                 }
                                 break;
                             }
@@ -239,7 +240,8 @@ namespace NeoExpress.Commands
                                         cmd.Model.Account,
                                         cmd.Model.Password,
                                         cmd.Model.WitnessScope,
-                                        cmd.Model.AdditionalGas).ConfigureAwait(false);
+                                        cmd.Model.AdditionalGas,
+                                        cmd.Model.Force).ConfigureAwait(false);
                                 }
                                 break;
                             }
@@ -281,7 +283,8 @@ namespace NeoExpress.Commands
                                         cmd.Model.Account,
                                         cmd.Model.Password,
                                         cmd.Model.WitnessScope,
-                                        cmd.Model.AdditionalGas).ConfigureAwait(false);
+                                        cmd.Model.AdditionalGas,
+                                        force: true).ConfigureAwait(false);
                                 }
                                 break;
                             }

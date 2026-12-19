@@ -239,6 +239,41 @@ public class ContractDeployWorkflowTests
         }
     }
 
+    [Fact]
+    public async Task Contract_run_returns_error_without_hash_for_faulting_native_call()
+    {
+        var fs = new FileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        var dir = Directory.CreateTempSubdirectory("neo-express-invoke-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "test.neo-express");
+            fs.SaveChain(chain, path);
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var console = new CapturingConsole { Out = output };
+            using var app = new CommandLineApplication { Error = error };
+            app.Option<bool>("--stack-trace", "Show stack trace", CommandOptionType.NoValue);
+            var run = new ContractCommand.Run(new ExpressChainManagerFactory(fs), new TransactionExecutorFactory(fs, console))
+            {
+                Input = path,
+                Account = "genesis",
+                Contract = NativeContract.GAS.Hash.ToString(),
+                Method = "missingMethod"
+            };
+
+            var exitCode = await run.OnExecuteAsync(app, console);
+
+            exitCode.Should().Be(1);
+            error.ToString().Should().Contain("FAULT").And.Contain("not submitted");
+            output.ToString().Should().BeEmpty();
+        }
+        finally
+        {
+            Cleanup(fs.GetNodePath(chain.ConsensusNodes[0]), dir.FullName);
+        }
+    }
+
     sealed class Workspace : IDisposable
     {
         public OfflineNode Node { get; }
@@ -335,7 +370,7 @@ public class ContractDeployWorkflowTests
 
     sealed class CapturingConsole : IConsole
     {
-        public TextWriter Out => TextWriter.Null;
+        public TextWriter Out { get; init; } = TextWriter.Null;
         public TextWriter Error => TextWriter.Null;
         public TextReader In => TextReader.Null;
         public bool IsInputRedirected => true;

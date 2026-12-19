@@ -185,7 +185,7 @@ namespace NeoExpress.Node
         public Task<RpcInvokeResult> InvokeAsync(Neo.VM.Script script, Signer? signer = null)
             => MakeAsync(() => Invoke(script, signer));
 
-        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Neo.VM.Script script, decimal additionalGas = 0, bool padInvokeEstimate = false)
+        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Neo.VM.Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, long? estimatedSystemFee = null)
         {
             if (disposedValue)
                 throw new ObjectDisposedException(nameof(OfflineNode));

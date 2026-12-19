@@ -10,13 +10,19 @@
 
 using FluentAssertions;
 using Neo;
+using Neo.BlockchainToolkit;
 using Neo.BlockchainToolkit.Models;
+using Neo.Extensions;
+using Neo.IO;
 using Neo.Json;
 using Neo.Network.P2P.Payloads;
 using Neo.Network.RPC;
+using Neo.VM;
+using NeoExpress;
 using NeoExpress.Commands;
 using NeoExpress.Node;
 using System;
+using System.IO.Abstractions.TestingHelpers;
 using System.Reflection;
 using Xunit;
 
@@ -24,6 +30,59 @@ namespace test.workflowvalidation;
 
 public class OnlineNodeTests
 {
+    [Theory]
+    [InlineData(false, 1234567L)]
+    [InlineData(false, 0L)]
+    [InlineData(true, 1234567L)]
+    public async Task Contract_invocation_simulates_target_once_and_adds_gas_once(bool force, long fee)
+    {
+        var fs = new MockFileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        var manager = new ExpressChainManager(fs, chain);
+        var script = new byte[] { (byte)OpCode.RET };
+        var rpc = new InvocationRpcClient(Convert.ToBase64String(script), fee);
+        var node = new OnlineNode(chain.GetProtocolSettings(), chain, rpc);
+        using var executor = new TransactionExecutor(fs, manager, node, false, TextWriter.Null);
+
+        await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.CalledByEntry, 1.25m, force);
+
+        rpc.TargetInvocations.Should().Be(1);
+        rpc.SubmittedFee.Should().Be(fee + 125_000_000L);
+    }
+
+    sealed class InvocationRpcClient(string target, long fee) : RpcClient(new Uri("http://localhost"))
+    {
+        public int TargetInvocations { get; private set; }
+        public long? SubmittedFee { get; private set; }
+
+        public override Task<JToken> RpcSendAsync(string method, params JToken[] args)
+        {
+            switch (method)
+            {
+                case "invokescript":
+                case "invokefunction":
+                    if (method == "invokescript" && args[0].AsString() == target)
+                        TargetInvocations++;
+                    return Task.FromResult<JToken>(new JObject
+                    {
+                        ["script"] = args[0],
+                        ["state"] = "HALT",
+                        ["gasconsumed"] = fee.ToString(),
+                        ["stack"] = new JArray { new JObject { ["type"] = "Integer", ["value"] = "1000000000" } }
+                    });
+                case "getblockcount":
+                    return Task.FromResult<JToken>(10);
+                case "calculatenetworkfee":
+                    return Task.FromResult<JToken>(new JObject { ["networkfee"] = 1000 });
+                case "sendrawtransaction":
+                    SubmittedFee = Convert.FromBase64String(args[0].AsString()).AsSerializable<Transaction>().SystemFee;
+                    return Task.FromResult<JToken>(new JObject { ["hash"] = UInt256.Zero.ToString() });
+                default:
+                    throw new NotSupportedException(method);
+            }
+        }
+    }
+
     [Fact]
     public void Dispose_disposes_the_owned_rpc_client()
     {

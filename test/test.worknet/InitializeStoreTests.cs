@@ -9,6 +9,8 @@
 // modifications are permitted.
 
 using FluentAssertions;
+using McMaster.Extensions.CommandLineUtils;
+using Microsoft.Extensions.DependencyInjection;
 using Neo;
 using Neo.BlockchainToolkit;
 using Neo.BlockchainToolkit.Models;
@@ -18,6 +20,8 @@ using Neo.Persistence.Providers;
 using Neo.SmartContract.Native;
 using Neo.Wallets;
 using NeoWorkNet.Commands;
+using System.IO;
+using System.IO.Abstractions;
 using System.Linq;
 using System.Numerics;
 using Xunit;
@@ -36,9 +40,9 @@ public class InitializeStoreTests
         SeedList = System.Array.Empty<string>(),
     };
 
-    static (MemoryStore store, WalletAccount account) CreateInitializedStore()
+    static (MemoryStore store, WalletAccount account) CreateInitializedStore(ProtocolSettings? settings = null)
     {
-        var settings = Settings;
+        settings ??= Settings;
         var store = new MemoryStore();
         store.EnsureLedgerInitialized(settings);
 
@@ -48,10 +52,31 @@ public class InitializeStoreTests
         return (store, account);
     }
 
-    [Fact]
-    public void initialize_store_seeds_the_consensus_account_with_gas()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(10000)]
+    public void create_and_reset_preserve_the_gas_option(int? amount)
     {
-        var (store, account) = CreateInitializedStore();
+        using var services = new ServiceCollection().AddSingleton<IFileSystem, FileSystem>().BuildServiceProvider();
+        using var create = new CommandLineApplication<CreateCommand>();
+        using var reset = new CommandLineApplication<ResetCommand>();
+        create.Conventions.UseDefaultConventions().UseConstructorInjection(services);
+        reset.Conventions.UseDefaultConventions().UseConstructorInjection(services);
+        string[] options = amount is null ? [] : ["--gas", amount.Value.ToString()];
+        create.Parse(["TestNet", .. options]);
+        reset.Parse(options);
+        create.Model.Gas.Should().Be((decimal?)amount);
+        reset.Model.Gas.Should().Be((decimal?)amount);
+    }
+
+    [Theory]
+    [InlineData(10000)]
+    [InlineData(15000)]
+    public void initialize_store_seeds_the_consensus_account_with_gas(int balance)
+    {
+        var settings = Settings with { InitialGasDistribution = (ulong)balance * 100_000_000 };
+        var (store, account) = CreateInitializedStore(settings);
         using var _ = store;
 
         BigInteger supplyBefore;
@@ -63,7 +88,8 @@ public class InitializeStoreTests
             sourceBalanceBefore = NativeContract.GAS.BalanceOf(snapshot, sourceAccount);
         }
 
-        CreateCommand.InitializeStore(store, CreateCommand.DEFAULT_GAS_SEED, new[] { account }, Settings);
+        sourceBalanceBefore.Should().Be(new BigInteger(settings.InitialGasDistribution));
+        CreateCommand.InitializeStore(store, null, new[] { account }, settings);
 
         using var after = new StoreCache(store.GetSnapshot());
         var expected = new BigInteger(10_000) * 100_000_000; // default seed, GAS has 8 decimals
@@ -116,7 +142,8 @@ public class InitializeStoreTests
     [Fact]
     public void initialize_store_seeds_nothing_when_gas_is_zero()
     {
-        var (store, account) = CreateInitializedStore();
+        var settings = Settings with { InitialGasDistribution = 0 };
+        var (store, account) = CreateInitializedStore(settings);
         using var _ = store;
 
         BigInteger supplyBefore;
@@ -125,22 +152,65 @@ public class InitializeStoreTests
             supplyBefore = NativeContract.GAS.TotalSupply(snapshot);
         }
 
-        CreateCommand.InitializeStore(store, 0m, new[] { account }, Settings);
+        using var error = new StringWriter();
+        CreateCommand.InitializeStore(store, 0m, new[] { account }, settings, error);
 
+        error.ToString().Should().BeEmpty();
         using var after = new StoreCache(store.GetSnapshot());
         NativeContract.GAS.BalanceOf(after, account.ScriptHash).Should().Be(BigInteger.Zero);
         NativeContract.GAS.TotalSupply(after).Should().Be(supplyBefore);
     }
 
-    [Fact]
-    public void initialize_store_still_replaces_the_committee_and_appends_the_branch_block()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10000)]
+    public void initialize_store_rejects_an_unfunded_explicit_seed(int amount)
     {
-        var (store, account) = CreateInitializedStore();
+        var settings = Settings with { InitialGasDistribution = 0 };
+        var (store, account) = CreateInitializedStore(settings);
         using var _ = store;
 
-        CreateCommand.InitializeStore(store, CreateCommand.DEFAULT_GAS_SEED, new[] { account }, Settings);
+        var initialize = () => CreateCommand.InitializeStore(store, amount, new[] { account }, settings);
+        initialize.Should().Throw<System.InvalidOperationException>().WithMessage("GAS seed transfer from * failed");
+    }
+
+    [Fact]
+    public void initialize_store_skips_all_default_transfers_when_only_one_account_can_be_funded()
+    {
+        var settings = Settings with { InitialGasDistribution = 10_000UL * 100_000_000 };
+        var (store, first) = CreateInitializedStore(settings);
+        using var _ = store;
+        var second = new ToolkitWallet("consensus", settings).CreateAccount();
+        using var error = new StringWriter();
+
+        CreateCommand.InitializeStore(store, null, new[] { first, second }, settings, error);
+
+        error.ToString().Should().Contain("insufficient GAS").And.Contain("Skipping the default GAS seed");
+        using var after = new StoreCache(store.GetSnapshot());
+        NativeContract.GAS.BalanceOf(after, first.ScriptHash).Should().Be(BigInteger.Zero);
+        NativeContract.GAS.BalanceOf(after, second.ScriptHash).Should().Be(BigInteger.Zero);
+        var source = Neo.SmartContract.Contract.GetBFTAddress(settings.StandbyValidators);
+        NativeContract.GAS.BalanceOf(after, source).Should().Be(new BigInteger(settings.InitialGasDistribution));
+    }
+
+    [Fact]
+    public void initialize_store_skips_the_default_seed_for_an_unfunded_committee()
+    {
+        var (store, account) = CreateInitializedStore(Settings with { InitialGasDistribution = 0 });
+        using var _ = store;
+        BigInteger supplyBefore;
+        using (var snapshot = new StoreCache(store.GetSnapshot()))
+        {
+            var source = NativeContract.NEO.GetCommitteeAddress(snapshot);
+            NativeContract.GAS.BalanceOf(snapshot, source).Should().Be(BigInteger.Zero);
+            supplyBefore = NativeContract.GAS.TotalSupply(snapshot);
+        }
+
+        CreateCommand.InitializeStore(store, account);
 
         using var after = new StoreCache(store.GetSnapshot());
+        NativeContract.GAS.BalanceOf(after, account.ScriptHash).Should().Be(BigInteger.Zero);
+        NativeContract.GAS.TotalSupply(after).Should().Be(supplyBefore);
         // the branch block was appended on top of genesis
         NativeContract.Ledger.CurrentIndex(after).Should().Be(1);
         // the committee was replaced with the worknet consensus account's key

@@ -45,9 +45,14 @@ namespace NeoExpress
         readonly System.IO.TextWriter writer;
 
         public TransactionExecutor(IFileSystem fileSystem, ExpressChainManager chainManager, bool trace, bool json, TextWriter writer)
+            : this(fileSystem, chainManager, chainManager.GetExpressNode(trace), json, writer)
+        {
+        }
+
+        internal TransactionExecutor(IFileSystem fileSystem, ExpressChainManager chainManager, IExpressNode expressNode, bool json, TextWriter writer)
         {
             this.chainManager = chainManager;
-            expressNode = chainManager.GetExpressNode(trace);
+            this.expressNode = expressNode;
             this.fileSystem = fileSystem;
             this.json = json;
             this.writer = writer;
@@ -322,26 +327,27 @@ namespace NeoExpress
             return parser.ParseParameter(arg);
         }
 
-        public async Task ContractInvokeAsync(Script script, string accountName, string password, WitnessScope witnessScope, decimal additionalGas = 0m)
+        public async Task ContractInvokeAsync(Script script, string accountName, string password, WitnessScope witnessScope, decimal additionalGas = 0m, bool force = false)
         {
             if (!chainManager.TryGetSigningAccount(accountName, password, out var wallet, out var accountHash))
             {
                 throw new Exception($"{accountName} account not found.");
             }
 
-            var txHash = await expressNode.ExecuteAsync(wallet, accountHash, witnessScope, script, additionalGas).ConfigureAwait(false);
+            var txHash = await expressNode.ExecuteAsync(wallet, accountHash, witnessScope, script, additionalGas,
+                rejectOnFault: !force).ConfigureAwait(false);
             await writer.WriteTxHashAsync(txHash, "Invocation", json).ConfigureAwait(false);
         }
 
         public async Task InvokeForResultsAsync(Script script, string accountName, WitnessScope witnessScope)
         {
             Signer? signer = chainManager.TryGetSigningAccount(accountName, string.Empty, out _, out var accountHash)
-                ? signer = new Signer
+                ? new Signer
                 {
                     Account = accountHash,
                     Scopes = witnessScope,
                     AllowedContracts = Array.Empty<UInt160>(),
-                    AllowedGroups = Array.Empty<Neo.Cryptography.ECC.ECPoint>()
+                    AllowedGroups = Array.Empty<ECPoint>()
                 }
                 : null;
 

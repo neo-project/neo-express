@@ -185,7 +185,7 @@ namespace NeoExpress.Node
         public Task<RpcInvokeResult> InvokeAsync(Neo.VM.Script script, Signer? signer = null)
             => MakeAsync(() => Invoke(script, signer));
 
-        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Neo.VM.Script script, decimal additionalGas = 0, bool padInvokeEstimate = false)
+        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Neo.VM.Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, bool rejectOnFault = false)
         {
             if (disposedValue)
                 throw new ObjectDisposedException(nameof(OfflineNode));
@@ -195,6 +195,7 @@ namespace NeoExpress.Node
             // ApplicationEngine multiplies gas by 10,000; cap to prevent long overflow.
             const long maxSafeGas = long.MaxValue / 10_000;
             var maxGas = balance.Amount > maxSafeGas ? maxSafeGas : (long)balance.Amount;
+            // The wallet always rejects FAULT during estimation, even when rejectOnFault is false.
             var tx = wallet.MakeTransaction(neoSystem.StoreView, script, accountHash, new[] { signer }, maxGas: maxGas);
             tx.SystemFee += NodeUtility.SystemFeeDelta(additionalGas, padInvokeEstimate);
 

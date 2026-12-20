@@ -46,8 +46,11 @@ namespace NeoExpress.Commands
             [AllowedValues(StringComparison.OrdinalIgnoreCase, "None", "CalledByEntry", "Global")]
             internal WitnessScope WitnessScope { get; init; } = WitnessScope.CalledByEntry;
 
-            [Option(Description = "Invoke contract for results (does not cost GAS)")]
+            [Option(Description = "Show results without submitting a transaction or spending GAS")]
             internal bool Results { get; init; } = false;
+
+            [Option("--force", Description = "Attempt submission after FAULT. Wallet and protocol checks still apply. Faulted transactions may consume GAS.")]
+            internal bool Force { get; init; }
 
             [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the contract invocation")]
             internal decimal AdditionalGas { get; init; } = 0;
@@ -84,7 +87,7 @@ namespace NeoExpress.Commands
                     else
                     {
                         var password = chainManager.Chain.ResolvePassword(Account, Password);
-                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas);
+                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas, Force);
                     }
 
                     return 0;

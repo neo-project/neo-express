@@ -511,29 +511,6 @@ namespace NeoExpress.Node
         [RpcMethod]
         public JObject GetNep17Transfers(JArray @params) => GetTransfers(@params, TokenStandard.Nep17);
 
-        class TokenEqualityComparer : IEqualityComparer<(UInt160 scriptHash, ReadOnlyMemory<byte> tokenId)>
-        {
-            public static TokenEqualityComparer Instance = new();
-
-            private TokenEqualityComparer() { }
-
-            public bool Equals((UInt160 scriptHash, ReadOnlyMemory<byte> tokenId) x, (UInt160 scriptHash, ReadOnlyMemory<byte> tokenId) y)
-                => x.scriptHash.Equals(y.scriptHash)
-                    && x.tokenId.Span.SequenceEqual(y.tokenId.Span);
-
-            public int GetHashCode((UInt160 scriptHash, ReadOnlyMemory<byte> tokenId) obj)
-            {
-                HashCode code = new();
-                code.Add(obj.scriptHash);
-                for (int i = 0; i < obj.tokenId.Length; i++)
-                {
-                    code.Add(obj.tokenId.Span[i]);
-                }
-                return code.ToHashCode();
-            }
-        }
-
-
         [RpcMethod]
         public JObject GetNep11Balances(JArray @params)
         {
@@ -569,7 +546,7 @@ namespace NeoExpress.Node
             }
 
             // collect the last block index a transfer occurred for all tokens
-            var updateIndexes = new Dictionary<(UInt160 scriptHash, ReadOnlyMemory<byte> tokenId), uint>(TokenEqualityComparer.Instance);
+            var updateIndexes = new Dictionary<(UInt160 scriptHash, ReadOnlyMemory<byte> tokenId), uint>(ToolkitRpcServer.TokenEqualityComparer.Instance);
             if (tokens.Count > 0)
             {
                 var notifications = persistencePlugin.Value.GetNotifications(

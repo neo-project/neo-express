@@ -31,6 +31,33 @@ namespace test.workflowvalidation;
 public class OnlineNodeTests
 {
     [Theory]
+    [InlineData("assertion failed")]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Fault_stops_before_transaction_construction(string? message)
+    {
+        var fs = new MockFileSystem();
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        var manager = new ExpressChainManager(fs, chain);
+        var script = new byte[] { (byte)OpCode.ABORT };
+        var rpc = new InvocationRpcClient(Convert.ToBase64String(script), 1000, VMState.FAULT, message);
+        var node = new OnlineNode(chain.GetProtocolSettings(), chain, rpc);
+        using var output = new StringWriter();
+        using var executor = new TransactionExecutor(fs, manager, node, false, output);
+
+        var act = () => executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.CalledByEntry);
+
+        var error = await act.Should().ThrowAsync<InvalidOperationException>();
+        error.Which.Message.Should().EndWith(message == "assertion failed"
+            ? "FAULT; transaction not submitted: assertion failed"
+            : "FAULT; transaction not submitted");
+        rpc.Methods.Should().Equal("invokescript");
+        rpc.TargetInvocations.Should().Be(1);
+        output.ToString().Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData(false, 1234567L)]
     [InlineData(false, 0L)]
     [InlineData(true, 1234567L)]
@@ -40,29 +67,69 @@ public class OnlineNodeTests
         var chain = ExpressChainManagerFactory.CreateChain(1, null);
         var manager = new ExpressChainManager(fs, chain);
         var script = new byte[] { (byte)OpCode.RET };
-        var rpc = new InvocationRpcClient(Convert.ToBase64String(script), fee);
+        var rpc = new InvocationRpcClient(Convert.ToBase64String(script), fee, force ? VMState.FAULT : VMState.HALT);
         var node = new OnlineNode(chain.GetProtocolSettings(), chain, rpc);
-        using var executor = new TransactionExecutor(fs, manager, node, false, TextWriter.Null);
+        using var output = new StringWriter();
+        using var executor = new TransactionExecutor(fs, manager, node, false, output);
 
-        await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.CalledByEntry, 1.25m, force);
+        await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.Global, 1.25m, force);
 
         rpc.TargetInvocations.Should().Be(1);
-        rpc.SubmittedFee.Should().Be(fee + 125_000_000L);
+        rpc.Methods.Should().ContainSingle(m => m == "sendrawtransaction");
+        var tx = rpc.Submitted!;
+        tx.SystemFee.Should().Be(fee + 125_000_000L);
+        ((ReadOnlyMemory<byte>)tx.Script).ToArray().Should().Equal(script);
+        var signer = tx.Signers.Should().ContainSingle().Which;
+        signer.Account.Should().Be(chain.GetGenesisAccount(node.ProtocolSettings).accountHash);
+        signer.Scopes.Should().Be(WitnessScope.Global);
+        rpc.EstimatedSigner!["account"]!.AsString().Should().Be(signer.Account.ToString());
+        rpc.EstimatedSigner["scopes"]!.AsString().Should().Be(signer.Scopes.ToString());
+        output.ToString().Should().Contain(UInt256.Zero.ToString());
     }
 
-    sealed class InvocationRpcClient(string target, long fee) : RpcClient(new Uri("http://localhost"))
+    [Fact]
+    public async Task Execute_with_default_arguments_keeps_transaction_manager_estimation()
+    {
+        var chain = ExpressChainManagerFactory.CreateChain(1, null);
+        var script = new byte[] { (byte)OpCode.ABORT };
+        var rpc = new InvocationRpcClient(Convert.ToBase64String(script), 1234567L, VMState.FAULT);
+        using IExpressNode node = new OnlineNode(chain.GetProtocolSettings(), chain, rpc);
+        var (wallet, account) = chain.GetGenesisAccount(node.ProtocolSettings);
+
+        await node.ExecuteAsync(wallet, account, WitnessScope.CalledByEntry, script);
+
+        rpc.TargetInvocations.Should().Be(1);
+        rpc.Methods.Should().ContainSingle(m => m == "sendrawtransaction");
+        rpc.Submitted!.SystemFee.Should().Be(1234567L);
+    }
+
+    sealed class InvocationRpcClient(string target, long fee, VMState state, string? message = null) : RpcClient(new Uri("http://localhost"))
     {
         public int TargetInvocations { get; private set; }
-        public long? SubmittedFee { get; private set; }
+        public List<string> Methods { get; } = new();
+        public JToken? EstimatedSigner { get; private set; }
+        public Transaction? Submitted { get; private set; }
 
         public override Task<JToken> RpcSendAsync(string method, params JToken[] args)
         {
+            Methods.Add(method);
             switch (method)
             {
                 case "invokescript":
                 case "invokefunction":
                     if (method == "invokescript" && args[0].AsString() == target)
+                    {
                         TargetInvocations++;
+                        EstimatedSigner = args[1][0];
+                        return Task.FromResult<JToken>(new JObject
+                        {
+                            ["script"] = args[0],
+                            ["state"] = state.ToString(),
+                            ["exception"] = message,
+                            ["gasconsumed"] = fee.ToString(),
+                            ["stack"] = new JArray { new JObject { ["type"] = "Boolean", ["value"] = false } }
+                        });
+                    }
                     return Task.FromResult<JToken>(new JObject
                     {
                         ["script"] = args[0],
@@ -75,7 +142,7 @@ public class OnlineNodeTests
                 case "calculatenetworkfee":
                     return Task.FromResult<JToken>(new JObject { ["networkfee"] = 1000 });
                 case "sendrawtransaction":
-                    SubmittedFee = Convert.FromBase64String(args[0].AsString()).AsSerializable<Transaction>().SystemFee;
+                    Submitted = Convert.FromBase64String(args[0].AsString()).AsSerializable<Transaction>();
                     return Task.FromResult<JToken>(new JObject { ["hash"] = UInt256.Zero.ToString() });
                 default:
                     throw new NotSupportedException(method);

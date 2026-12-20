@@ -198,8 +198,11 @@ public class ContractDeployWorkflowTests
         }
     }
 
-    [Fact]
-    public async Task Contract_run_returns_error_without_hash_for_faulting_native_call()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Contract_run_does_not_submit_offline_faults_or_results(bool force, bool results)
     {
         var fs = new FileSystem();
         var chain = ExpressChainManagerFactory.CreateChain(1, null);
@@ -218,19 +221,101 @@ public class ContractDeployWorkflowTests
                 Input = path,
                 Account = "genesis",
                 Contract = NativeContract.GAS.Hash.ToString(),
-                Method = "missingMethod"
+                Method = results ? "symbol" : "missingMethod",
+                Force = force,
+                Results = results
             };
 
             var exitCode = await run.OnExecuteAsync(app, console);
 
-            exitCode.Should().Be(1);
-            error.ToString().Should().Contain("FAULT").And.Contain("not submitted");
-            output.ToString().Should().BeEmpty();
+            if (results)
+            {
+                exitCode.Should().Be(0);
+                output.ToString().Should().Contain("HALT").And.NotContain("submitted");
+            }
+            else
+            {
+                exitCode.Should().Be(1);
+                error.ToString().Should().Contain("execution faulted").And.Contain("missingMethod");
+                output.ToString().Should().BeEmpty();
+            }
+
+            using var node = new ExpressChainManager(fs, chain).GetExpressNode();
+            (await node.GetLatestBlockAsync()).Index.Should().Be(0);
         }
         finally
         {
             Cleanup(fs.GetNodePath(chain.ConsensusNodes[0]), dir.FullName);
         }
+    }
+
+    [Fact]
+    public async Task Offline_invocation_preserves_insufficient_balance_error()
+    {
+        using var workspace = Workspace.Create();
+        var fs = new FileSystem();
+        var manager = new ExpressChainManager(fs, workspace.Chain);
+        using var output = new StringWriter();
+        using var executor = new TransactionExecutor(fs, manager, workspace.Node, false, output);
+        var account = workspace.Wallet.CreateAccount().GetKey()!.Export();
+
+        var act = () => executor.ContractInvokeAsync(new byte[] { (byte)OpCode.RET }, account, "", WitnessScope.CalledByEntry);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Insufficient GAS balance*");
+        output.ToString().Should().BeEmpty();
+        (await workspace.Node.GetLatestBlockAsync()).Index.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Offline_invocation_uses_real_transaction_script()
+    {
+        using var workspace = Workspace.Create();
+        using var builder = new ScriptBuilder();
+        builder.EmitSysCall(ApplicationEngine.System_Runtime_GetScriptContainer);
+        builder.Emit(OpCode.PUSH7); // Transaction.Script
+        builder.Emit(OpCode.PICKITEM);
+        builder.Emit(OpCode.SIZE);
+        builder.Emit(OpCode.PUSH0);
+        builder.Emit(OpCode.GT);
+        builder.Emit(OpCode.ASSERT);
+        builder.Emit(OpCode.RET);
+
+        await AssertOfflineInvocationAsync(workspace, builder.ToArray());
+    }
+
+    [Fact]
+    public async Task Offline_invocation_can_exceed_test_mode_gas_within_block_limit()
+    {
+        using var workspace = Workspace.Create(maxBlockSystemFee: 4_000_000_000L);
+        using var builder = new ScriptBuilder();
+        builder.EmitPush(ApplicationEngine.TestModeGas + 100_000_000L);
+        builder.EmitSysCall(ApplicationEngine.System_Runtime_BurnGas);
+        builder.Emit(OpCode.RET);
+
+        var tx = await AssertOfflineInvocationAsync(workspace, builder.ToArray());
+        tx.SystemFee.Should().BeGreaterThan(ApplicationEngine.TestModeGas);
+    }
+
+    static async Task<Transaction> AssertOfflineInvocationAsync(Workspace workspace, byte[] script)
+    {
+        var fs = new FileSystem();
+        var manager = new ExpressChainManager(fs, workspace.Chain);
+        using var output = new StringWriter();
+        using var executor = new TransactionExecutor(fs, manager, workspace.Node, false, output);
+        var tip = await workspace.Node.GetLatestBlockAsync();
+
+        await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.CalledByEntry, 1.25m);
+
+        var block = await workspace.Node.GetLatestBlockAsync();
+        block.Index.Should().Be(tip.Index + 1);
+        var tx = block.Transactions.Should().ContainSingle().Which;
+        ((ReadOnlyMemory<byte>)tx.Script).ToArray().Should().Equal(script);
+        output.ToString().Should().Contain(tx.Hash.ToString());
+        var (_, log) = await workspace.Node.GetTransactionAsync(tx.Hash);
+        var execution = log!.Executions.Should().ContainSingle().Which;
+        execution.VMState.Should().Be(VMState.HALT);
+        tx.SystemFee.Should().Be(execution.GasConsumed + 125_000_000L);
+        return tx;
     }
 
     sealed class Workspace : IDisposable
@@ -250,9 +335,11 @@ public class ContractDeployWorkflowTests
             this.nodePath = nodePath;
         }
 
-        public static Workspace Create()
+        public static Workspace Create(long? maxBlockSystemFee = null)
         {
             var chain = ExpressChainManagerFactory.CreateChain(1, null);
+            if (maxBlockSystemFee.HasValue)
+                chain.Settings[ExpressChainManager.MaxBlockSystemFeeSetting] = maxBlockSystemFee.Value.ToString();
             var settings = chain.GetProtocolSettings();
             var nodePath = Path.Combine(Path.GetTempPath(), $"neo-express-deploy-workflow-{Guid.NewGuid():N}");
             Directory.CreateDirectory(nodePath);

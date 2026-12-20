@@ -40,10 +40,10 @@ namespace NeoExpress.Commands
             [AllowedValues(StringComparison.OrdinalIgnoreCase, "None", "CalledByEntry", "Global")]
             internal WitnessScope WitnessScope { get; init; } = WitnessScope.CalledByEntry;
 
-            [Option(Description = "Invoke contract for results (does not cost GAS)")]
+            [Option(Description = "Show results without submitting a transaction or spending GAS")]
             internal bool Results { get; init; } = false;
 
-            [Option("--force", Description = "Skip the preflight check. A faulted transaction may consume GAS.")]
+            [Option("--force", Description = "Attempt submission after FAULT. Wallet and protocol checks still apply. Faulted transactions may consume GAS.")]
             internal bool Force { get; init; }
 
             [Option("--gas|-g", CommandOptionType.SingleValue, Description = "Additional GAS to apply to the contract invocation")]

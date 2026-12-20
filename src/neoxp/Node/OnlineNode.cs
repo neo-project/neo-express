@@ -93,12 +93,25 @@ namespace NeoExpress.Node
                 block => rpcClient.SubmitBlockAsync(block.ToArray()));
         }
 
-        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, long? estimatedSystemFee = null)
+        public async Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, bool rejectOnFault = false)
         {
             var signers = new[] { new Signer { Account = accountHash, Scopes = witnessScope } };
-            var tm = estimatedSystemFee is long systemFee
-                ? await TransactionManager.MakeTransactionAsync(rpcClient, script, systemFee, signers).ConfigureAwait(false)
-                : await TransactionManager.MakeTransactionAsync(rpcClient, script, signers).ConfigureAwait(false);
+            TransactionManager tm;
+            if (rejectOnFault)
+            {
+                var result = await rpcClient.InvokeScriptAsync(script, signers).ConfigureAwait(false);
+                if (result.State.HasFlag(VMState.FAULT))
+                {
+                    var detail = string.IsNullOrWhiteSpace(result.Exception) ? string.Empty : $": {result.Exception}";
+                    throw new InvalidOperationException($"Invocation simulation returned FAULT; transaction not submitted{detail}");
+                }
+
+                tm = await TransactionManager.MakeTransactionAsync(rpcClient, script, result.GasConsumed, signers).ConfigureAwait(false);
+            }
+            else
+            {
+                tm = await TransactionManager.MakeTransactionAsync(rpcClient, script, signers).ConfigureAwait(false);
+            }
 
             tm.Tx.SystemFee += NodeUtility.SystemFeeDelta(additionalGas, padInvokeEstimate);
 

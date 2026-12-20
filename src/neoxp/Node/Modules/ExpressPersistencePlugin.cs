@@ -176,8 +176,7 @@ namespace NeoExpress.Node
 
             return notificationsStore.Find(prefix, direction)
                 .Select(t => ParseNotification(t.Key, t.Value))
-                .Where(t => contracts is null || contracts.Contains(t.notification.ScriptHash))
-                .Where(t => eventNames is null || eventNames.Contains(t.notification.EventName));
+                .Where(t => NotificationFilter.Matches(t.notification, contracts, eventNames));
 
             static (uint blockIndex, ushort txIndex, NotificationRecord notification) ParseNotification(byte[] key, byte[] value)
             {

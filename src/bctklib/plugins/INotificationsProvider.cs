@@ -25,4 +25,30 @@ namespace Neo.BlockchainToolkit.Plugins
             IReadOnlySet<UInt160>? contracts = null,
             IReadOnlySet<string>? eventNames = null);
     }
+
+    public static class NotificationFilter
+    {
+        public static bool Matches(
+            NotificationRecord notification,
+            IReadOnlySet<UInt160>? contracts,
+            IReadOnlySet<string>? eventNames)
+            => (contracts is null || contracts.Contains(notification.ScriptHash))
+                && MatchesEventName(eventNames, notification.EventName);
+
+        public static bool MatchesEventName(IReadOnlySet<string>? eventNames, string eventName)
+        {
+            if (eventNames is null)
+                return true;
+
+            if (eventNames is HashSet<string> set && set.Comparer == StringComparer.OrdinalIgnoreCase)
+                return set.Contains(eventName);
+
+            foreach (var name in eventNames)
+            {
+                if (string.Equals(name, eventName, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+    }
 }

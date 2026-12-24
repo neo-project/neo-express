@@ -18,7 +18,7 @@ namespace Neo.Assertions
 {
     public class NotifyEventArgsAssertions : ReferenceTypeAssertions<NotifyEventArgs, NotifyEventArgsAssertions>
     {
-        public NotifyEventArgsAssertions(NotifyEventArgs subject) : base(subject)
+        public NotifyEventArgsAssertions(NotifyEventArgs subject) : base(subject, AssertionChain.GetOrCreate())
         {
         }
 
@@ -27,15 +27,17 @@ namespace Neo.Assertions
         public AndConstraint<NotifyEventArgsAssertions> BeEquivalentTo<T>(Expression<Action<T>> expected, string because = "", params object[] becauseArgs)
         {
             var methodCall = (MethodCallExpression)expected.Body;
-            var methodArgs = methodCall.Arguments.Select(a => Expression.Lambda(a).Compile().DynamicInvoke());
 
-            Execute.Assertion
+            CurrentAssertionChain
                 .BecauseOf(because, becauseArgs)
                 .ForCondition(Subject.EventName == methodCall.Method.Name)
                 .FailWith("Expected {context:NotifyEventArgs} to have {0}{reason} event name, but found {1}.", methodCall.Method.Name, Subject.EventName)
                 .Then
                 .ForCondition(Subject.State.Count == methodCall.Arguments.Count)
                 .FailWith("Expected {context:NotifyEventArgs} to have {0}{reason} state items, but found {1}.", methodCall.Arguments.Count, Subject.State.Count);
+
+            if (!CurrentAssertionChain.Succeeded)
+                return new AndConstraint<NotifyEventArgsAssertions>(this);
 
             for (var i = 0; i < methodCall.Arguments.Count; i++)
             {
@@ -51,7 +53,7 @@ namespace Neo.Assertions
 
         public AndConstraint<NotifyEventArgsAssertions> BeSentBy(UInt160 expected, string because = "", params object[] becauseArgs)
         {
-            Execute.Assertion
+            CurrentAssertionChain
                 .BecauseOf(because, becauseArgs)
                 .ForCondition(Subject.ScriptHash == expected)
                 .FailWith("Expected {context:NotifyEventArgs} to be sent by {0}{reason}, but found {1}.", expected, Subject.ScriptHash);

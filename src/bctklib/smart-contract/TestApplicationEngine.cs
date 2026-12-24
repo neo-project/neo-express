@@ -161,14 +161,9 @@ namespace Neo.BlockchainToolkit.SmartContract
             // Match ApplicationEngine.Create: Huyao uses the current table, and a missing
             // persisting block is priced and executed as the next block.
             var index = GetPersistingIndex(persistingBlock, snapshot);
-            if (settings.IsHardforkEnabled(Hardfork.HF_Huyao, index))
-                return DefaultJumpTable;
-            if (settings.IsHardforkEnabled(Hardfork.HF_Gorgon, index))
-                return NotHuyaoJumpTable;
-
-            return settings.IsHardforkEnabled(Hardfork.HF_Echidna, index)
-                ? NotGorgonJumpTable
-                : NotEchidnaJumpTable;
+            return settings.IsHardforkEnabled(Hardfork.HF_Huyao, index)
+                ? DefaultJumpTable
+                : NotHuyaoJumpTable;
         }
 
         protected override void Dispose(bool disposing)

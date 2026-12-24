@@ -18,7 +18,7 @@ namespace Neo.Assertions
 {
     public class StackItemAssertions : ReferenceTypeAssertions<StackItem, StackItemAssertions>
     {
-        public StackItemAssertions(StackItem subject) : base(subject)
+        public StackItemAssertions(StackItem subject) : base(subject, AssertionChain.GetOrCreate())
         {
         }
 
@@ -28,7 +28,7 @@ namespace Neo.Assertions
         {
             if (expected == null)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(Subject.IsNull)
                     .FailWith("Expected {context:StackItem} to be null{reason}, but IsNull returned {0}.", Subject.IsNull);
@@ -65,7 +65,7 @@ namespace Neo.Assertions
 
             AndConstraint<StackItemAssertions> UnsupportedType(object expectedObject)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Unknown {context:StackItem} type {0}.", expectedObject.GetType());
 
@@ -79,14 +79,14 @@ namespace Neo.Assertions
             {
                 var subject = Subject.GetString();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(subject == expected)
                     .FailWith("Expected {context:StackItem} to be {0}{reason}, but found {1}.", expected, subject);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetString{reason}, but GetString failed with:{0}.", ex.Message);
             }
@@ -100,14 +100,14 @@ namespace Neo.Assertions
             {
                 var subject = Subject.GetInteger();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(subject == expected)
                     .FailWith("Expected {context:StackItem} to be {0}{reason}, but found {1}.", expected, subject);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetInteger{reason}, but GetInteger failed with:{0}.", ex.Message);
             }
@@ -121,14 +121,14 @@ namespace Neo.Assertions
             {
                 var subject = Subject.GetBoolean();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(subject == expected)
                     .FailWith("Expected {context:StackItem} to be {0}{reason}, but found {1}.", expected, subject);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetBoolean{reason}, but GetBoolean failed with:{0}.", ex.Message);
             }
@@ -149,7 +149,7 @@ namespace Neo.Assertions
             {
                 var span = Subject.GetSpan();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(span.Length == 20)
                     .FailWith("Expected {context:StackItem} span to be {0}{reason}, but found {1}.", "20 bytes long", span.Length)
@@ -158,9 +158,9 @@ namespace Neo.Assertions
                     .ForCondition(hash => hash == expected)
                     .FailWith("Expected {context:StackItem} span to be {0}{reason}, but found {1}.", _ => expected, hash => hash);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetSpan{reason}, but GetSpan failed with:{0}.", ex.Message);
             }
@@ -174,7 +174,7 @@ namespace Neo.Assertions
             {
                 var span = Subject.GetSpan();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(span.Length == 32)
                     .FailWith("Expected {context:StackItem} span to be {0}{reason}, but found {1}.", "32 bytes long", span.Length)
@@ -183,9 +183,9 @@ namespace Neo.Assertions
                     .ForCondition(hash => hash == expected)
                     .FailWith("Expected {context:StackItem} to be {0}{reason}, but found {1}.", _ => expected, hash => hash);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetSpan{reason}, but GetSpan failed with:{0}.", ex.Message);
             }
@@ -199,15 +199,15 @@ namespace Neo.Assertions
             {
                 var span = Subject.GetSpan();
 
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .ForCondition(span.SequenceEqual(expected))
                     .FailWith("Expected {context:StackItem} to be {0}{reason}, but found {1}.",
                         Convert.ToHexString(expected), Convert.ToHexString(span));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (CurrentAssertionChain.Succeeded)
             {
-                Execute.Assertion
+                CurrentAssertionChain
                     .BecauseOf(because, becauseArgs)
                     .FailWith("Expected {context:StackItem} to support GetString{reason}, but GetString failed with:{0}.", ex.Message);
             }

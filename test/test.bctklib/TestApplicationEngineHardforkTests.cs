@@ -32,37 +32,29 @@ public class TestApplicationEngineHardforkTests
     [Fact]
     public void Test_engine_uses_the_hardfork_jump_table_for_the_persisting_block()
     {
-        var script = CreateGorgonSensitiveScript();
+        var script = CreateHuyaoSensitiveScript();
         var settings = DeployedContractFixture.Default with
         {
             Hardforks = DeployedContractFixture.Default.Hardforks
-                .SetItem(Hardfork.HF_Echidna, 10)
-                .SetItem(Hardfork.HF_Gorgon, 20)
                 .SetItem(Hardfork.HF_Huyao, 30)
         };
 
-        using var preGorgon = Execute(script, settings, 15);
-        preGorgon.State.Should().Be(VMState.HALT);
-
-        using var gorgon = Execute(script, settings, 20);
-        gorgon.State.Should().Be(VMState.FAULT);
-        gorgon.FaultException.Should().BeOfType<InvalidCastException>();
+        using var preHuyao = Execute(script, settings, 29);
+        preHuyao.State.Should().Be(VMState.HALT);
 
         using var huyao = Execute(script, settings, 30);
         huyao.State.Should().Be(VMState.FAULT);
-        huyao.FaultException.Should().BeOfType<InvalidCastException>();
+        huyao.FaultException.Should().BeOfType<ArgumentOutOfRangeException>();
     }
 
     [Fact]
     public void Test_engine_uses_the_next_block_when_no_block_is_persisting()
     {
-        var script = CreateGorgonSensitiveScript();
+        var script = CreateHuyaoSensitiveScript();
         var settings = DeployedContractFixture.Default with
         {
             Hardforks = DeployedContractFixture.Default.Hardforks
-                .SetItem(Hardfork.HF_Echidna, 0)
-                .SetItem(Hardfork.HF_Gorgon, 1)
-                .SetItem(Hardfork.HF_Huyao, 2)
+                .SetItem(Hardfork.HF_Huyao, 1)
         };
 
         using var store = new MemoryStore();
@@ -73,27 +65,25 @@ public class TestApplicationEngineHardforkTests
         engine.Execute();
 
         engine.State.Should().Be(VMState.FAULT);
-        engine.FaultException.Should().BeOfType<InvalidCastException>();
+        engine.FaultException.Should().BeOfType<ArgumentOutOfRangeException>();
     }
 
     [Fact]
     public void Trace_engine_uses_the_hardfork_jump_table_for_the_persisting_block()
     {
-        var script = CreateGorgonSensitiveScript();
+        var script = CreateHuyaoSensitiveScript();
         var settings = DeployedContractFixture.Default with
         {
             Hardforks = DeployedContractFixture.Default.Hardforks
-                .SetItem(Hardfork.HF_Echidna, 10)
-                .SetItem(Hardfork.HF_Gorgon, 20)
                 .SetItem(Hardfork.HF_Huyao, 30)
         };
 
-        using var preGorgon = ExecuteTrace(script, settings, 15);
-        preGorgon.State.Should().Be(VMState.HALT);
+        using var preHuyao = ExecuteTrace(script, settings, 29);
+        preHuyao.State.Should().Be(VMState.HALT);
 
-        using var gorgon = ExecuteTrace(script, settings, 20);
-        gorgon.State.Should().Be(VMState.FAULT);
-        gorgon.FaultException.Should().BeOfType<InvalidCastException>();
+        using var huyao = ExecuteTrace(script, settings, 30);
+        huyao.State.Should().Be(VMState.FAULT);
+        huyao.FaultException.Should().BeOfType<ArgumentOutOfRangeException>();
     }
 
     [Fact]
@@ -152,12 +142,12 @@ public class TestApplicationEngineHardforkTests
         sink.StorageSnapshots.Should().Be(0);
     }
 
-    static byte[] CreateGorgonSensitiveScript()
+    static byte[] CreateHuyaoSensitiveScript()
     {
         using var sb = new ScriptBuilder();
-        sb.Emit(OpCode.NEWARRAY0);
+        // Before Huyao, ROLL 0 on an otherwise empty stack was a no-op.
         sb.EmitPush(0);
-        sb.Emit(OpCode.SHL);
+        sb.Emit(OpCode.ROLL);
         return sb.ToArray();
     }
 

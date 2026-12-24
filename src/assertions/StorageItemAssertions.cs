@@ -18,7 +18,7 @@ namespace Neo.Assertions
 {
     public class StorageItemAssertions : ReferenceTypeAssertions<StorageItem, StorageItemAssertions>
     {
-        public StorageItemAssertions(StorageItem subject) : base(subject)
+        public StorageItemAssertions(StorageItem subject) : base(subject, AssertionChain.GetOrCreate())
         {
         }
 
@@ -27,7 +27,7 @@ namespace Neo.Assertions
         AndConstraint<StorageItemAssertions> Be<T>(T expected, Func<ReadOnlyMemory<byte>, T> convert, string because = "", params object[] becauseArgs)
             where T : IEquatable<T>
         {
-            Execute.Assertion
+            CurrentAssertionChain
                 .BecauseOf(because, becauseArgs)
                 .Given(() => convert(Subject.Value))
                 .ForCondition(subject => subject.Equals(expected))

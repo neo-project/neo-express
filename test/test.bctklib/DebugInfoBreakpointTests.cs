@@ -21,10 +21,25 @@ namespace test.bctklib
 
         // A single method whose statements live on source lines 5, 7, 7 and 9. Two sequence points
         // share line 7 (addresses 4 and 8) so the lowest-address tie-break can be exercised.
-        static DebugInfo MakeDebugInfo(string documentPath = SourcePath) => new(
+        static DebugInfo MakeDebugInfo(string documentPath = SourcePath) => MakeDebugInfo(
+            new[] { documentPath },
+            new DebugInfo.SequencePoint(0, 0, (5, 9), (5, 20)),
+            new DebugInfo.SequencePoint(4, 0, (7, 9), (7, 18)),
+            new DebugInfo.SequencePoint(8, 0, (7, 20), (7, 30)),
+            new DebugInfo.SequencePoint(12, 0, (9, 9), (9, 17)));
+
+        // Both documents are named Contract.cs, but only document 1 has the requested full path.
+        static DebugInfo MakeSharedFileNameDebugInfo() => MakeDebugInfo(
+            new[] { "/other/Contract.cs", SourcePath },
+            new DebugInfo.SequencePoint(0, 0, (5, 9), (5, 20)),
+            new DebugInfo.SequencePoint(4, 0, (7, 9), (7, 18)),
+            new DebugInfo.SequencePoint(8, 1, (7, 9), (7, 18)),
+            new DebugInfo.SequencePoint(12, 0, (9, 9), (9, 17)));
+
+        static DebugInfo MakeDebugInfo(string[] documents, params DebugInfo.SequencePoint[] sequencePoints) => new(
             ScriptHash: UInt160.Zero,
             DocumentRoot: "",
-            Documents: new[] { documentPath },
+            Documents: documents,
             Methods: new[]
             {
                 new DebugInfo.Method(
@@ -35,13 +50,7 @@ namespace test.bctklib
                     ReturnType: "Integer",
                     Parameters: Array.Empty<DebugInfo.SlotVariable>(),
                     Variables: Array.Empty<DebugInfo.SlotVariable>(),
-                    SequencePoints: new[]
-                    {
-                        new DebugInfo.SequencePoint(0, 0, (5, 9), (5, 20)),
-                        new DebugInfo.SequencePoint(4, 0, (7, 9), (7, 18)),
-                        new DebugInfo.SequencePoint(8, 0, (7, 20), (7, 30)),
-                        new DebugInfo.SequencePoint(12, 0, (9, 9), (9, 17)),
-                    }),
+                    SequencePoints: sequencePoints),
             },
             Events: Array.Empty<DebugInfo.Event>(),
             StaticVariables: Array.Empty<DebugInfo.SlotVariable>());
@@ -115,6 +124,38 @@ namespace test.bctklib
             var resolved = MakeDebugInfo().ResolveBreakpoint(SourcePath, 5);
             Assert.NotNull(resolved);
             Assert.Equal(0, resolved.Value.Address);
+        }
+
+        [Fact]
+        public void snaps_forward_within_the_full_path_match_only()
+        {
+            var debugInfo = MakeSharedFileNameDebugInfo();
+            var expected = new ResolvedBreakpoint(Address: 8, Line: 7, Column: 9, Document: 1);
+
+            Assert.True(debugInfo.TryResolveBreakpoint(SourcePath, 5, out var bp));
+            Assert.Equal(expected, bp);
+            Assert.Equal(expected, debugInfo.ResolveBreakpoint(SourcePath, 5));
+        }
+
+        [Fact]
+        public void ignores_a_lower_address_in_a_document_that_only_shares_the_file_name()
+        {
+            var debugInfo = MakeSharedFileNameDebugInfo();
+            var expected = new ResolvedBreakpoint(Address: 8, Line: 7, Column: 9, Document: 1);
+
+            Assert.True(debugInfo.TryResolveBreakpoint(SourcePath, 7, out var bp));
+            Assert.Equal(expected, bp);
+            Assert.Equal(expected, debugInfo.ResolveBreakpoint(SourcePath, 7));
+        }
+
+        [Fact]
+        public void does_not_fall_back_to_file_name_when_the_full_path_match_has_no_later_line()
+        {
+            var debugInfo = MakeSharedFileNameDebugInfo();
+
+            Assert.False(debugInfo.TryResolveBreakpoint(SourcePath, 9, out var bp));
+            Assert.Equal(default, bp);
+            Assert.Null(debugInfo.ResolveBreakpoint(SourcePath, 9));
         }
     }
 }

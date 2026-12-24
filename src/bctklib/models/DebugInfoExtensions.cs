@@ -9,6 +9,7 @@
 // modifications are permitted.
 
 using System;
+using System.Linq;
 
 namespace Neo.BlockchainToolkit.Models
 {
@@ -30,6 +31,8 @@ namespace Neo.BlockchainToolkit.Models
         /// Resolves a source breakpoint to the NeoVM instruction it should stop on. A breakpoint set on
         /// a line that carries no sequence point (a blank line, a brace, a comment) snaps forward to the
         /// next sequence point in the same document, matching how mainstream debuggers bind breakpoints.
+        /// Documents are matched by normalized full path. Only when no document matches that way are they
+        /// matched by file name.
         /// </summary>
         /// <param name="debugInfo">The contract debug information to search.</param>
         /// <param name="source">The source document path the breakpoint was set in.</param>
@@ -40,10 +43,12 @@ namespace Neo.BlockchainToolkit.Models
         {
             ArgumentNullException.ThrowIfNull(debugInfo);
 
+            var matchFullPath = debugInfo.Documents.Any(path => DocumentMatches(path, source, matchFullPath: true));
+
             ResolvedBreakpoint? best = null;
             for (var document = 0; document < debugInfo.Documents.Count; document++)
             {
-                if (!DocumentMatches(debugInfo.Documents[document], source))
+                if (!DocumentMatches(debugInfo.Documents[document], source, matchFullPath))
                     continue;
 
                 foreach (var method in debugInfo.Methods)
@@ -76,18 +81,15 @@ namespace Neo.BlockchainToolkit.Models
         public static ResolvedBreakpoint? ResolveBreakpoint(this DebugInfo debugInfo, string source, int line)
             => debugInfo.TryResolveBreakpoint(source, line, out var resolved) ? resolved : null;
 
-        static bool DocumentMatches(string document, string requested)
+        // File-name matching lets a breakpoint bind when the editor and the debug info disagree on the
+        // absolute path (a common case with relocated or source-mapped trees).
+        static bool DocumentMatches(string document, string requested, bool matchFullPath)
         {
             var normalizedDocument = Normalize(document);
             var normalizedRequested = Normalize(requested);
-            if (string.Equals(normalizedDocument, normalizedRequested, StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            // Fall back to a file-name match so a breakpoint still binds when the editor and the debug
-            // info disagree on the absolute path (a common case with relocated or source-mapped trees).
             return string.Equals(
-                FileName(normalizedDocument),
-                FileName(normalizedRequested),
+                matchFullPath ? normalizedDocument : FileName(normalizedDocument),
+                matchFullPath ? normalizedRequested : FileName(normalizedRequested),
                 StringComparison.OrdinalIgnoreCase);
         }
 

@@ -32,7 +32,7 @@ public class PolicyExecutionFeeScalingTests
     public void GetScaledExecFeeFactorArgument_uint_matches_expected_storage_units(uint logical, bool faun, ulong expected)
     {
         PolicyExecutionFeeExtensions.GetScaledExecFeeFactorArgument(logical, faun).Should().Be(expected);
-        logical.Should().BeLessOrEqualTo(100u, "Neo Policy MaxExecFeeFactor is 100 for the logical factor");
+        logical.Should().BeLessThanOrEqualTo(100u, "Neo Policy MaxExecFeeFactor is 100 for the logical factor");
         if (faun)
             expected.Should().Be((ulong)logical * (ulong)ApplicationEngine.FeeFactor);
     }

@@ -18,15 +18,15 @@
     </PropertyGroup>
     <PropertyGroup>
         <!-- Neo core packages (neo-project/neo). -->
-        <NeoVersion>3.11.3</NeoVersion>
+        <NeoVersion>3.11.6</NeoVersion>
         <!-- Neo module packages (neo-project/neo-modules). -->
-        <NeoModuleVersion>3.11.3</NeoModuleVersion>
+        <NeoModuleVersion>3.11.6</NeoModuleVersion>
         <!-- Neo.Consensus.DBFT (neo-project/neo-node). 3.11.3 depends on Neo.ConsoleService 3.11.3,
              which is unpublished on NuGet.org and vendored in deps/. -->
-        <NeoConsensusDbftVersion>3.11.3</NeoConsensusDbftVersion>
+        <NeoConsensusDbftVersion>3.11.6</NeoConsensusDbftVersion>
         <!-- Neo.Plugins.RpcServer (neo-project/neo-node). Decoupled from NeoVersion so the RpcServer package
              can be tracked independently of the Neo core release cadence. -->
-        <NeoRpcServerVersion>3.11.3</NeoRpcServerVersion>
+        <NeoRpcServerVersion>3.11.6</NeoRpcServerVersion>
     </PropertyGroup>
     <ItemGroup>
         <None Include="../neo-logo-72.png" Pack="true" Visible="false" PackagePath=""/>

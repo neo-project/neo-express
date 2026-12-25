@@ -15,6 +15,22 @@ may not exactly match a publicly released version.
 
 ## Unreleased
 
+## [3.11.6] - 2026-12-25
+
+### Changed
+
+* Updated to Neo 3.11.6, Neo module packages 3.11.6, Neo.Consensus.DBFT 3.11.6, and Neo.Plugins.RpcServer 3.11.6
+* Migrated trace serialization to MessagePack 4
+* Prevented submitting faulted contract invocations by default (use `--force` to override) and defaulted additional GAS for deploy/update to zero
+* Updated offline and trace application-engine jump table selection for Neo 3.11.6
+
+### Fixed
+
+* Supported `TemporaryStorage` seeks on WorkNet branches created after Huyao
+* Skipped the default WorkNet GAS seed with a warning when the original committee holds insufficient funds
+* Parsed `0x`-prefixed binary contract parameters and `contract run` arguments as hex bytes
+* Stored and reported block-local transaction indexes for notifications and `TransferNotifyIndex`
+
 ## [3.11.3] - 2026-12-08
 
 ### Added

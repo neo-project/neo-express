@@ -21,7 +21,7 @@ public class RepositoryVersionConsistencyTests
     public void Repository_assets_use_current_version()
     {
         var repositoryRoot = FindRepositoryRoot(AppContext.BaseDirectory);
-        ReadReleaseVersion(repositoryRoot).Should().Be("3.11.3");
+        ReadReleaseVersion(repositoryRoot).Should().Be("3.11.6");
 
         // These packages are produced by this repository and are not on NuGet.org until
         // the release workflow publishes them. Scaffolds keep the last published version

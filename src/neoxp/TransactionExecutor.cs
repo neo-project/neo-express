@@ -14,6 +14,7 @@ using Neo.Cryptography.ECC;
 using Neo.Extensions;
 using Neo.Network.P2P.Payloads;
 using Neo.Network.RPC;
+using Neo.Network.RPC.Models;
 using Neo.SmartContract;
 using Neo.SmartContract.Iterators;
 using Neo.SmartContract.Native;
@@ -327,7 +328,7 @@ namespace NeoExpress
             return parser.ParseParameter(arg);
         }
 
-        public async Task ContractInvokeAsync(Script script, string accountName, string password, WitnessScope witnessScope, decimal additionalGas = 0m, bool force = false)
+        public async Task ContractInvokeAsync(Script script, string accountName, string password, WitnessScope witnessScope, decimal additionalGas = 0m, bool force = false, bool wait = false)
         {
             if (!chainManager.TryGetSigningAccount(accountName, password, out var wallet, out var accountHash))
             {
@@ -336,7 +337,59 @@ namespace NeoExpress
 
             var txHash = await expressNode.ExecuteAsync(wallet, accountHash, witnessScope, script, additionalGas,
                 rejectOnFault: !force).ConfigureAwait(false);
-            await writer.WriteTxHashAsync(txHash, "Invocation", json).ConfigureAwait(false);
+            if (wait)
+            {
+                var log = await expressNode.WaitForApplicationLogAsync(txHash).ConfigureAwait(false);
+                await WriteApplicationLogResultAsync(txHash, log).ConfigureAwait(false);
+            }
+            else
+            {
+                await writer.WriteTxHashAsync(txHash, "Invocation", json).ConfigureAwait(false);
+            }
+        }
+
+        async Task WriteApplicationLogResultAsync(UInt256 txHash, RpcApplicationLog log)
+        {
+            var execution = log.Executions.FirstOrDefault(e => e.Trigger == TriggerType.Application)
+                ?? log.Executions[0];
+
+            if (json)
+            {
+                var jsonObject = new Neo.Json.JObject
+                {
+                    ["tx-hash"] = txHash.ToString(),
+                    ["trigger"] = execution.Trigger,
+                    ["vmstate"] = execution.VMState,
+                    ["gasconsumed"] = execution.GasConsumed.ToString(),
+                };
+                if (!string.IsNullOrEmpty(execution.ExceptionMessage))
+                {
+                    jsonObject["exception"] = execution.ExceptionMessage;
+                }
+                try
+                {
+                    var stack = execution.Stack ?? new List<Neo.VM.Types.StackItem>();
+                    jsonObject["stack"] = new Neo.Json.JArray(stack.Select(item => item.ToJson()));
+                }
+                catch (InvalidOperationException)
+                {
+                    jsonObject["stack"] = "error: recursive reference";
+                }
+                var notifications = execution.Notifications ?? new List<RpcNotifyEventArgs>();
+                jsonObject["notifications"] = new Neo.Json.JArray(notifications.Select(n => n.ToJson()));
+
+                await writer.WriteLineAsync(jsonObject.ToString(true)).ConfigureAwait(false);
+            }
+            else
+            {
+                await WriteExecutionResultAsync(
+                    writer,
+                    execution.VMState,
+                    execution.GasConsumed,
+                    execution.ExceptionMessage,
+                    execution.Stack,
+                    txHash).ConfigureAwait(false);
+            }
         }
 
         public async Task InvokeForResultsAsync(Script script, string accountName, WitnessScope witnessScope)
@@ -358,21 +411,40 @@ namespace NeoExpress
             }
             else
             {
-                await writer.WriteLineAsync($"VM State:     {result.State}").ConfigureAwait(false);
-                await writer.WriteLineAsync($"Gas Consumed: {result.GasConsumed}").ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(result.Exception))
+                await WriteExecutionResultAsync(
+                    writer,
+                    result.State,
+                    result.GasConsumed,
+                    result.Exception,
+                    result.Stack).ConfigureAwait(false);
+            }
+        }
+
+        static async Task WriteExecutionResultAsync(
+            System.IO.TextWriter writer,
+            VMState state,
+            long gasConsumed,
+            string? exception,
+            IReadOnlyList<Neo.VM.Types.StackItem>? stack,
+            UInt256? txHash = null)
+        {
+            await writer.WriteLineAsync($"VM State:     {state}").ConfigureAwait(false);
+            await writer.WriteLineAsync($"Gas Consumed: {gasConsumed}").ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(exception))
+            {
+                await writer.WriteLineAsync($"Exception:   {exception}").ConfigureAwait(false);
+            }
+            if (stack is { Count: > 0 })
+            {
+                await writer.WriteLineAsync("Result Stack:").ConfigureAwait(false);
+                for (int i = 0; i < stack.Count; i++)
                 {
-                    await writer.WriteLineAsync($"Exception:   {result.Exception}").ConfigureAwait(false);
+                    await WriteStackItemAsync(writer, stack[i]).ConfigureAwait(false);
                 }
-                if (result.Stack.Length > 0)
-                {
-                    var stack = result.Stack;
-                    await writer.WriteLineAsync("Result Stack:").ConfigureAwait(false);
-                    for (int i = 0; i < stack.Length; i++)
-                    {
-                        await WriteStackItemAsync(writer, stack[i]).ConfigureAwait(false);
-                    }
-                }
+            }
+            if (txHash is not null)
+            {
+                await writer.WriteLineAsync($"Transaction: {txHash}").ConfigureAwait(false);
             }
 
             static async Task WriteStackItemAsync(System.IO.TextWriter writer, Neo.VM.Types.StackItem item, int indent = 1, string prefix = "")

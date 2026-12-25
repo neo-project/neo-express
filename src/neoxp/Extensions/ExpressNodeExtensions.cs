@@ -343,7 +343,7 @@ namespace NeoExpress
             return fromBlocks > minimum ? fromBlocks : minimum;
         }
 
-        public static async Task EnsureTransactionSucceededAsync(this IExpressNode expressNode, UInt256 txHash, TimeSpan? timeout = null)
+        public static async Task<RpcApplicationLog> WaitForApplicationLogAsync(this IExpressNode expressNode, UInt256 txHash, TimeSpan? timeout = null)
         {
             timeout ??= GetConfirmationTimeout(expressNode.ProtocolSettings.MillisecondsPerBlock);
             var stopwatch = Stopwatch.StartNew();
@@ -353,23 +353,13 @@ namespace NeoExpress
                 try
                 {
                     var (_, log) = await expressNode.GetTransactionAsync(txHash).ConfigureAwait(false);
-                    if (log?.Executions is { Count: > 0 })
+                    if (log?.Executions is { Count: > 0 }
+                        && log.Executions.Any(execution => execution.VMState is VMState.HALT or VMState.FAULT))
                     {
-                        var fault = log.Executions.FirstOrDefault(execution => execution.VMState == VMState.FAULT);
-                        if (fault is not null)
-                        {
-                            var detail = string.IsNullOrEmpty(fault.ExceptionMessage)
-                                ? string.Empty
-                                : $": {fault.ExceptionMessage}";
-                            throw new Exception($"Transaction {txHash} FAULT{detail}");
-                        }
-                        if (log.Executions.Any(execution => execution.VMState == VMState.HALT))
-                        {
-                            return;
-                        }
+                        return log;
                     }
                 }
-                catch (Exception ex) when (!ex.Message.Contains("FAULT", StringComparison.OrdinalIgnoreCase))
+                catch (Exception ex)
                 {
                     lastError = ex;
                 }
@@ -378,6 +368,19 @@ namespace NeoExpress
 
             var suffix = lastError is null ? string.Empty : $" {lastError.Message}";
             throw new TimeoutException($"Transaction {txHash} was not confirmed within {timeout.Value.TotalSeconds:0} seconds.{suffix}");
+        }
+
+        public static async Task EnsureTransactionSucceededAsync(this IExpressNode expressNode, UInt256 txHash, TimeSpan? timeout = null)
+        {
+            var log = await expressNode.WaitForApplicationLogAsync(txHash, timeout).ConfigureAwait(false);
+            var fault = log.Executions.FirstOrDefault(execution => execution.VMState == VMState.FAULT);
+            if (fault is not null)
+            {
+                var detail = string.IsNullOrEmpty(fault.ExceptionMessage)
+                    ? string.Empty
+                    : $": {fault.ExceptionMessage}";
+                throw new Exception($"Transaction {txHash} FAULT{detail}");
+            }
         }
 
         static void CheckNefFile(NefFile nefFile)

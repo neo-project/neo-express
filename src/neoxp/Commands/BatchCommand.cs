@@ -220,6 +220,7 @@ namespace NeoExpress.Commands
                             }
                         case CommandLineApplication<BatchFileCommands.Contract.Run> cmd:
                             {
+                                ContractCommand.Run.ValidateOptions(cmd.Model.Account, cmd.Model.Results, cmd.Model.Wait);
                                 var script = await txExec.BuildInvocationScriptAsync(
                                     cmd.Model.Contract,
                                     cmd.Model.Method,
@@ -233,15 +234,14 @@ namespace NeoExpress.Commands
                                 }
                                 else
                                 {
-                                    if (string.IsNullOrEmpty(cmd.Model.Account))
-                                        throw new Exception("Either Account or --results must be specified");
                                     await txExec.ContractInvokeAsync(
                                         script,
                                         cmd.Model.Account,
                                         cmd.Model.Password,
                                         cmd.Model.WitnessScope,
                                         cmd.Model.AdditionalGas,
-                                        cmd.Model.Force).ConfigureAwait(false);
+                                        cmd.Model.Force,
+                                        cmd.Model.Wait).ConfigureAwait(false);
                                 }
                                 break;
                             }

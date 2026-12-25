@@ -303,6 +303,36 @@ public class ExpressNodeExtensionsTests
     }
 
     [Fact]
+    public async Task WaitForApplicationLogAsync_waits_for_delayed_log_and_returns_FAULT_without_throwing()
+    {
+        var expectedLog = new RpcApplicationLog
+        {
+            Executions = new List<Execution>
+            {
+                new()
+                {
+                    Trigger = TriggerType.Application,
+                    VMState = VMState.FAULT,
+                    GasConsumed = 1111470,
+                    ExceptionMessage = "Index was outside the bounds of the array.",
+                    Stack = new List<StackItem>(),
+                    Notifications = new List<RpcNotifyEventArgs>()
+                }
+            }
+        };
+        var node = new StubExpressNode(ProtocolSettings.Default)
+        {
+            LogsUntilHalt = 2,
+            TransactionLog = expectedLog
+        };
+
+        var log = await node.WaitForApplicationLogAsync(UInt256.Zero, TimeSpan.FromSeconds(5));
+
+        log.Should().BeSameAs(expectedLog);
+        node.GetTransactionCalls.Should().BeGreaterThan(2);
+    }
+
+    [Fact]
     public async Task DeployAsync_pads_the_invokescript_estimate_and_passes_additional_gas()
     {
         var node = new StubExpressNode(ProtocolSettings.Default);
@@ -412,13 +442,15 @@ public class ExpressNodeExtensionsTests
 
         public int LogsUntilHalt { get; set; }
 
+        public UInt256 SubmittedTxHash { get; set; } = UInt256.Zero;
+
         public Task<UInt256> ExecuteAsync(Wallet wallet, UInt160 accountHash, WitnessScope witnessScope, Script script, decimal additionalGas = 0, bool padInvokeEstimate = false, bool rejectOnFault = false)
         {
             Submissions.Add((accountHash, witnessScope, rejectOnFault));
             CapturedScript = script;
             CapturedAdditionalGas = additionalGas;
             CapturedPadInvokeEstimate = padInvokeEstimate;
-            return Task.FromResult(UInt256.Zero);
+            return Task.FromResult(SubmittedTxHash);
         }
 
         public Task<UInt256> SubmitOracleResponseAsync(OracleResponse response, IReadOnlyList<ECPoint> oracleNodes) => throw new NotSupportedException();

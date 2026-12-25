@@ -49,6 +49,9 @@ namespace NeoExpress.Commands
             [Option(Description = "Show results without submitting a transaction or spending GAS")]
             internal bool Results { get; init; } = false;
 
+            [Option("--wait", Description = "Wait for transaction confirmation and show execution results")]
+            internal bool Wait { get; init; } = false;
+
             [Option("--force", Description = "Attempt submission after FAULT. Wallet and protocol checks still apply. Faulted transactions may consume GAS.")]
             internal bool Force { get; init; }
 
@@ -67,14 +70,29 @@ namespace NeoExpress.Commands
             [Option(Description = "Path to neo-express data file")]
             internal string Input { get; init; } = string.Empty;
 
+            internal static void ValidateOptions(string account, bool results, bool wait)
+            {
+                if (results && wait)
+                {
+                    throw new Exception("--wait cannot be used with --results");
+                }
+
+                if (wait && string.IsNullOrEmpty(account))
+                {
+                    throw new Exception("--wait requires --account to be specified");
+                }
+
+                if (string.IsNullOrEmpty(account) && !results)
+                {
+                    throw new Exception("Either --account or --results must be specified");
+                }
+            }
+
             internal async Task<int> OnExecuteAsync(CommandLineApplication app, IConsole console)
             {
                 try
                 {
-                    if (string.IsNullOrEmpty(Account) && !Results)
-                    {
-                        throw new Exception("Either --account or --results must be specified");
-                    }
+                    ValidateOptions(Account, Results, Wait);
 
                     var (chainManager, _) = chainManagerFactory.LoadChain(Input);
                     using var txExec = txExecutorFactory.Create(chainManager, Trace, Json);
@@ -87,7 +105,7 @@ namespace NeoExpress.Commands
                     else
                     {
                         var password = chainManager.Chain.ResolvePassword(Account, Password);
-                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas, Force);
+                        await txExec.ContractInvokeAsync(script, Account, password, WitnessScope, AdditionalGas, Force, Wait);
                     }
 
                     return 0;

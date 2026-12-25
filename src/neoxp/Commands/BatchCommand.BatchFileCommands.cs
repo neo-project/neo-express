@@ -204,6 +204,9 @@ namespace NeoExpress.Commands
                     [Option(Description = "Show results without submitting a transaction or spending GAS")]
                     internal bool Results { get; init; } = false;
 
+                    [Option("--wait", Description = "Wait for transaction confirmation and show execution results")]
+                    internal bool Wait { get; init; } = false;
+
                     [Option("--force", Description = "Attempt submission after FAULT. Wallet and protocol checks still apply. Faulted transactions may consume GAS.")]
                     internal bool Force { get; init; }
 

@@ -114,6 +114,63 @@ public class ContractInvocationTests
     }
 
     [Fact]
+    public async Task Wait_prints_persisted_interop_interface_and_pointer_stack_items()
+    {
+        var txHash = UInt256.Parse("0x4142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60");
+        var opaqueInterop = Neo.Network.RPC.Utility.StackItemFromJson(new Neo.Json.JObject
+        {
+            ["type"] = "InteropInterface"
+        });
+        var rpcIteratorJson = new Neo.Json.JObject
+        {
+            ["type"] = "InteropInterface",
+            ["interface"] = "IIterator",
+            ["id"] = "iter-1"
+        };
+        var rpcIteratorInterop = Neo.Network.RPC.Utility.StackItemFromJson(rpcIteratorJson);
+        var customInterop = new InteropInterface("custom-interop");
+        var persistedPointer = Neo.Network.RPC.Utility.StackItemFromJson(new Neo.Json.JObject
+        {
+            ["type"] = "Pointer",
+            ["value"] = 42
+        });
+
+        node.SubmittedTxHash = txHash;
+        node.TransactionLog = new RpcApplicationLog
+        {
+            TxId = txHash,
+            Executions = new List<Execution>
+            {
+                new()
+                {
+                    Trigger = TriggerType.Application,
+                    VMState = VMState.HALT,
+                    GasConsumed = 123456,
+                    Stack = new List<StackItem>
+                    {
+                        opaqueInterop,
+                        rpcIteratorInterop,
+                        customInterop,
+                        persistedPointer,
+                    },
+                    Notifications = new List<RpcNotifyEventArgs>()
+                }
+            }
+        };
+        using var executor = CreateExecutor(json: false);
+
+        await executor.ContractInvokeAsync(script, "genesis", "", WitnessScope.CalledByEntry, wait: true);
+
+        var lines = output.ToString()
+            .Replace("\r\n", "\n")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().Contain("  InteropInterface");
+        lines.Should().Contain($"  InteropInterface: {rpcIteratorJson}");
+        lines.Should().Contain("  InteropInterface: custom-interop");
+        lines.Should().Contain("  Pointer: 42");
+    }
+
+    [Fact]
     public async Task Wait_with_json_outputs_tx_hash_and_execution_log_fields()
     {
         var txHash = UInt256.Parse("0x1112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30");

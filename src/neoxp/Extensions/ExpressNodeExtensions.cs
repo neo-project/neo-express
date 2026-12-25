@@ -27,6 +27,7 @@ using NeoExpress.Utility;
 using OneOf;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Net.Sockets;
 using System.Numerics;
 using System.Text;
 using All = OneOf.Types.All;
@@ -343,6 +344,16 @@ namespace NeoExpress
             return fromBlocks > minimum ? fromBlocks : minimum;
         }
 
+        internal static bool IsRetryableConfirmationError(Exception ex)
+            => ex is RpcException
+                or HttpRequestException
+                or IOException
+                or SocketException
+                or TaskCanceledException
+                or TimeoutException
+                || (ex.GetType() == typeof(Exception)
+                    && ex.Message.Contains("Unknown Transaction", StringComparison.OrdinalIgnoreCase));
+
         public static async Task<RpcApplicationLog> WaitForApplicationLogAsync(this IExpressNode expressNode, UInt256 txHash, TimeSpan? timeout = null)
         {
             timeout ??= GetConfirmationTimeout(expressNode.ProtocolSettings.MillisecondsPerBlock);
@@ -359,7 +370,7 @@ namespace NeoExpress
                         return log;
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (IsRetryableConfirmationError(ex))
                 {
                     lastError = ex;
                 }

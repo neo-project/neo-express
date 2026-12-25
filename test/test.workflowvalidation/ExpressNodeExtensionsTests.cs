@@ -14,7 +14,9 @@ using Neo.BlockchainToolkit;
 using Neo.BlockchainToolkit.Models;
 using Neo.BlockchainToolkit.Plugins;
 using Neo.Cryptography.ECC;
+using Neo.Json;
 using Neo.Network.P2P.Payloads;
+using Neo.Network.RPC;
 using Neo.Network.RPC.Models;
 using Neo.SmartContract;
 using Neo.SmartContract.Manifest;
@@ -333,6 +335,93 @@ public class ExpressNodeExtensionsTests
     }
 
     [Fact]
+    public async Task WaitForApplicationLogAsync_fails_immediately_on_recursive_reference_deserialization_error()
+    {
+        var persistedLogJson = new JObject
+        {
+            ["txid"] = UInt256.Zero.ToString(),
+            ["executions"] = new JArray
+            {
+                new JObject
+                {
+                    ["trigger"] = "Application",
+                    ["vmstate"] = "HALT",
+                    ["gasconsumed"] = "100",
+                    ["stack"] = "error: recursive reference",
+                    ["notifications"] = new JArray()
+                }
+            }
+        };
+        var node = new StubExpressNode(ProtocolSettings.Default)
+        {
+            GetTransactionHandler = _ =>
+            {
+                var log = RpcApplicationLog.FromJson(persistedLogJson, ProtocolSettings.Default);
+                return Task.FromResult<(Transaction tx, RpcApplicationLog? appLog)>((null!, log));
+            }
+        };
+
+        var act = async () => await node.WaitForApplicationLogAsync(UInt256.Zero, TimeSpan.FromSeconds(5));
+
+        await act.Should().ThrowAsync<InvalidCastException>();
+        node.GetTransactionCalls.Should().Be(1);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonRetryableDeserializationErrors))]
+    public async Task WaitForApplicationLogAsync_does_not_retry_non_transient_deserialization_errors(Exception error)
+    {
+        var node = new StubExpressNode(ProtocolSettings.Default)
+        {
+            GetTransactionHandler = _ => Task.FromException<(Transaction tx, RpcApplicationLog? appLog)>(error)
+        };
+
+        var act = async () => await node.WaitForApplicationLogAsync(UInt256.Zero, TimeSpan.FromSeconds(5));
+
+        (await act.Should().ThrowAsync<Exception>()).Which.Should().BeSameAs(error);
+        node.GetTransactionCalls.Should().Be(1);
+    }
+
+    public static IEnumerable<object[]> NonRetryableDeserializationErrors()
+    {
+        yield return new object[] { new InvalidCastException("Cannot cast JString to JArray") };
+        yield return new object[] { new FormatException("Invalid JSON token") };
+        yield return new object[] { new System.Text.Json.JsonException("Malformed JSON") };
+        yield return new object[] { new InvalidOperationException("Unexpected payload") };
+    }
+
+    [Theory]
+    [MemberData(nameof(TransientConfirmationErrors))]
+    public async Task WaitForApplicationLogAsync_retries_transient_not_found_and_network_errors(Exception transientError)
+    {
+        var expectedLog = new RpcApplicationLog
+        {
+            Executions = new List<Execution>
+            {
+                new() { VMState = VMState.HALT }
+            }
+        };
+        var node = new StubExpressNode(ProtocolSettings.Default)
+        {
+            GetTransactionHandler = attempt => attempt <= 2
+                ? Task.FromException<(Transaction tx, RpcApplicationLog? appLog)>(transientError)
+                : Task.FromResult<(Transaction tx, RpcApplicationLog? appLog)>((null!, expectedLog))
+        };
+
+        var log = await node.WaitForApplicationLogAsync(UInt256.Zero, TimeSpan.FromSeconds(5));
+
+        log.Should().BeSameAs(expectedLog);
+        node.GetTransactionCalls.Should().Be(3);
+    }
+
+    public static IEnumerable<object[]> TransientConfirmationErrors()
+    {
+        yield return new object[] { new RpcException(-100, "Unknown transaction") };
+        yield return new object[] { new HttpRequestException("Connection refused") };
+        yield return new object[] { new Exception("Unknown Transaction") };
+    }
+
+    [Fact]
     public async Task DeployAsync_pads_the_invokescript_estimate_and_passes_additional_gas()
     {
         var node = new StubExpressNode(ProtocolSettings.Default);
@@ -477,9 +566,15 @@ public class ExpressNodeExtensionsTests
 
         public RpcApplicationLog? TransactionLog { get; set; }
 
+        public Func<int, Task<(Transaction tx, RpcApplicationLog? appLog)>>? GetTransactionHandler { get; set; }
+
         public Task<(Transaction tx, RpcApplicationLog? appLog)> GetTransactionAsync(UInt256 txHash)
         {
             GetTransactionCalls++;
+            if (GetTransactionHandler is not null)
+            {
+                return GetTransactionHandler(GetTransactionCalls);
+            }
             var log = TransactionLog;
             if (LogsUntilHalt > 0 && GetTransactionCalls <= LogsUntilHalt)
             {

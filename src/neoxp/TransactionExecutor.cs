@@ -491,12 +491,31 @@ namespace NeoExpress
                             await WriteStackItemAsync(writer, m.Value, indent + 1, "value: ").ConfigureAwait(false);
                         }
                         break;
+                    case Neo.VM.Types.Pointer pointer:
+                        await WriteLineAsync($"{pointer.Type}: {pointer.Position}").ConfigureAwait(false);
+                        break;
                     case Neo.VM.Types.InteropInterface iop:
-                        if (iop.GetInterface<object>() is IIterator iter)
+                        switch (iop.GetInterface<object>())
                         {
-                            await WriteLineAsync($"{iop.Type}: ({iter.GetType().Name})").ConfigureAwait(false);
-                            while (iter.Next())
-                                await WriteStackItemAsync(writer, iter.Value(out _), indent + 1).ConfigureAwait(false);
+                            case IIterator iter:
+                                await WriteLineAsync($"{iop.Type}: ({iter.GetType().Name})").ConfigureAwait(false);
+                                while (iter.Next())
+                                    await WriteStackItemAsync(writer, iter.Value(out _), indent + 1).ConfigureAwait(false);
+                                break;
+                            case Neo.Json.JObject json when json.Properties.Count == 0
+                                || (json.Properties.Count == 1 && json.ContainsProperty("type")):
+                                await WriteLineAsync($"{iop.Type}").ConfigureAwait(false);
+                                break;
+                            case Neo.Json.JObject json:
+                                await WriteLineAsync($"{iop.Type}: {json}").ConfigureAwait(false);
+                                break;
+                            case { } value:
+                                var formatted = value.ToString();
+                                await WriteLineAsync(string.IsNullOrEmpty(formatted) ? $"{iop.Type}" : $"{iop.Type}: {formatted}").ConfigureAwait(false);
+                                break;
+                            default:
+                                await WriteLineAsync($"{iop.Type}").ConfigureAwait(false);
+                                break;
                         }
                         break;
                 }

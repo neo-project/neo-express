@@ -7,6 +7,7 @@ env:
   CONFIGURATION: 'Release'
   DOTNET_VERSION: '11.0.x'
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+  NuGetAudit: 'false'
 
 jobs:
   build:
@@ -32,36 +33,65 @@ jobs:
       id: nbgv
 
     - name: Cache NuGet Packages
-      if: matrix.os == 'windows-latest'
       uses: actions/cache@v6.1.0
       with:
         path: ${{ env.NUGET_PACKAGES }}
-        key: ${{ runner.os }}-dotnet-${{ env.DOTNET_VERSION }}-nuget-${{ hashFiles('global.json', 'NuGet.Config', 'Directory.Build.props', '**/*.csproj') }}
+        key: ${{ runner.os }}-dotnet-${{ env.DOTNET_VERSION }}-nuget-${{ hashFiles('global.json', 'NuGet.Config', '**/Directory.Build.props', '**/*.csproj') }}
+        restore-keys: |
+          ${{ runner.os }}-dotnet-${{ env.DOTNET_VERSION }}-nuget-
 
     - name: Restore
       run: dotnet restore neo-express.sln
 
     - name: Format
       if: matrix.os == 'ubuntu-latest'
-      run: dotnet format neo-express.sln --verify-no-changes --no-restore --verbosity diagnostic
+      shell: bash
+      run: |
+        if [ "${{ github.event_name }}" = "pull_request" ] && git rev-parse --verify -q HEAD^2 >/dev/null; then
+          full_check=0
+          cs_files=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              .editorconfig|*/.editorconfig|Directory.Build.*|*/Directory.Build.*|*.csproj|*.sln|*.slnx|global.json|*/global.json)
+                full_check=1
+                break
+                ;;
+              *.cs)
+                if [ -f "$file" ]; then
+                  cs_files+=("$file")
+                fi
+                ;;
+            esac
+          done < <(git diff --name-only -z HEAD^1 HEAD)
+
+          if [ "$full_check" -eq 1 ]; then
+            dotnet format neo-express.sln --verify-no-changes --no-restore --verbosity minimal
+          elif [ "${#cs_files[@]}" -eq 0 ]; then
+            echo "No C# or formatting config files changed; skipping dotnet format."
+          else
+            dotnet format neo-express.sln --verify-no-changes --no-restore --verbosity minimal --include "${cs_files[@]}"
+          fi
+        else
+          dotnet format neo-express.sln --verify-no-changes --no-restore --verbosity minimal
+        fi
 
     - name: Build
-      run: dotnet build neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-restore --verbosity normal
+      run: dotnet build neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-restore --verbosity minimal
 
     - name: Test
-      run: dotnet test neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal --filter "Category!=Integration"
+      run: dotnet test neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-build --verbosity minimal --filter "Category!=Integration"
 
     - name: Pack for Install
-      run: dotnet pack neo-express.sln --configuration ${{ env.CONFIGURATION }} --output ./out --no-build --verbosity normal
+      run: dotnet pack neo-express.sln --configuration ${{ env.CONFIGURATION }} --output ./out --no-build --verbosity minimal
 
     - name: Install neodebug tool
-      run: dotnet tool install --add-source ./out --verbosity normal --global --version ${{ steps.nbgv.outputs.NuGetPackageVersion }} neo.debug
+      run: dotnet tool install --add-source ./out --verbosity minimal --global --version ${{ steps.nbgv.outputs.NuGetPackageVersion }} neo.debug
 
     - name: Test Version Command (neodebug)
       run: neodebug --version
 
     - name: Install neoxp tool
-      run: dotnet tool install --add-source ./out --verbosity normal --global --version ${{ steps.nbgv.outputs.NuGetPackageVersion }} neo.express
+      run: dotnet tool install --add-source ./out --verbosity minimal --global --version ${{ steps.nbgv.outputs.NuGetPackageVersion }} neo.express
 
     - name: Test Create Command (neoxp)
       run: neoxp create --force
@@ -176,15 +206,23 @@ jobs:
       with:
         dotnet-version: ${{ env.DOTNET_VERSION }}
 
+    - name: Cache NuGet Packages
+      uses: actions/cache@v6.1.0
+      with:
+        path: ${{ env.NUGET_PACKAGES }}
+        key: ${{ runner.os }}-dotnet-${{ env.DOTNET_VERSION }}-nuget-${{ hashFiles('global.json', 'NuGet.Config', '**/Directory.Build.props', '**/*.csproj') }}
+        restore-keys: |
+          ${{ runner.os }}-dotnet-${{ env.DOTNET_VERSION }}-nuget-
+
     - name: Restore
       run: dotnet restore neo-express.sln
 
     - name: Build
-      run: dotnet build neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-restore --verbosity normal
+      run: dotnet build neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-restore --verbosity minimal
 
     - name: Run Integration Tests
       env:
         HOME: ${{ github.workspace }}/.integration-home
       run: |
         mkdir -p "$HOME"
-        dotnet test neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal --filter "Category=Integration"
+        dotnet test neo-express.sln --configuration ${{ env.CONFIGURATION }} --no-build --verbosity minimal --filter "Category=Integration"

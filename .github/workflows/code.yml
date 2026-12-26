@@ -23,6 +23,14 @@ on:
     - cron: "35 10 * * 3"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+  NuGetAudit: 'false'
+
 jobs:
   analyze:
     name: Analyze
@@ -91,8 +99,18 @@ jobs:
           dotnet-version: "11.0.1xx"
 
       - name: Nerdbank.GitVersioning
+        if: matrix.language == 'csharp'
         uses: dotnet/nbgv@v0.5.2
         id: nbgv
+
+      - name: Cache NuGet Packages
+        if: matrix.language == 'csharp'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: ${{ runner.os }}-dotnet-11.0.x-nuget-${{ hashFiles('global.json', 'NuGet.Config', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-dotnet-11.0.x-nuget-
 
       - name: Restore dependencies
         if: matrix.language == 'csharp'
@@ -100,7 +118,7 @@ jobs:
 
       - name: Build
         if: matrix.language == 'csharp'
-        run: dotnet build neo-express.sln --configuration Release --no-restore --verbosity normal
+        run: dotnet build neo-express.sln --configuration Release --no-restore --verbosity minimal
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

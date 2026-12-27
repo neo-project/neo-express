@@ -412,6 +412,9 @@ namespace NeoExpress.Commands
         {
             var memory = commandLine.AsMemory();
 
+            if (memory.Span.TrimStart() is ['#', ..] or ['/', '/', ..])
+                yield break;
+
             var startTokenIndex = 0;
 
             var pos = 0;

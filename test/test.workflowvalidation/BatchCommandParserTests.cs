@@ -137,6 +137,28 @@ public class BatchCommandParserTests
             .WithMessage("Unbalanced quote in batch command line.");
     }
 
+    [Theory]
+    [InlineData("# wallet create \"alice")]
+    [InlineData("// contract deploy \"sample")]
+    [InlineData("  # unmatched \"")]
+    [InlineData("\t// unmatched \"")]
+    public void SplitCommandLine_ignores_comments_with_unbalanced_quotes(string line)
+    {
+        BatchCommand.SplitCommandLine(line)
+            .Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("wallet create \"#alice\"", "#alice")]
+    [InlineData("wallet create \"alice//bob\"", "alice//bob")]
+    [InlineData("wallet create #alice", "#alice")]
+    [InlineData("contract download https://example.com", "https://example.com")]
+    public void SplitCommandLine_preserves_comment_markers_in_arguments(string line, string argument)
+    {
+        BatchCommand.SplitCommandLine(line)
+            .Should().HaveCount(3).And.EndWith(argument);
+    }
+
     [Fact]
     public void Batch_line_errors_include_the_line_number_and_text()
     {

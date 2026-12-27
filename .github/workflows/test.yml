@@ -47,7 +47,9 @@ jobs:
       if: matrix.os == 'ubuntu-latest'
       shell: bash
       run: |
-        if [ "${{ github.event_name }}" = "pull_request" ] && git rev-parse --verify -q HEAD^2 >/dev/null; then
+        if [ "${{ github.event_name }}" = "pull_request" ] &&
+           git rev-parse --verify -q HEAD^2 >/dev/null &&
+           git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-files"; then
           full_check=0
           cs_files=()
           while IFS= read -r -d '' file; do
@@ -62,7 +64,7 @@ jobs:
                 fi
                 ;;
             esac
-          done < <(git diff --name-only -z HEAD^1 HEAD)
+          done < "$RUNNER_TEMP/changed-files"
 
           if [ "$full_check" -eq 1 ]; then
             dotnet format neo-express.sln --verify-no-changes --no-restore --verbosity minimal

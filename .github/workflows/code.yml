@@ -23,10 +23,6 @@ on:
     - cron: "35 10 * * 3"
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
   NuGetAudit: 'false'

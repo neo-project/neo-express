@@ -76,6 +76,11 @@ jobs:
       shell: bash
       run: |
         version='${{ steps.nbgv.outputs.NuGetPackageVersion }}'
+        public_release='${{ steps.nbgv.outputs.PublicRelease }}'
+        if [ "${public_release,,}" != 'true' ]; then
+          echo "Refusing to publish non-public build ${version} from ${GITHUB_REF}."
+          exit 1
+        fi
         if [ -n '${{ steps.nbgv.outputs.PrereleaseVersion }}' ]; then
           echo "Refusing to publish prerelease version ${version} from ${GITHUB_REF}."
           exit 1
@@ -99,6 +104,19 @@ jobs:
             exit 1
           fi
         done
+
+    - name: Verify existing release tag commit
+      shell: bash
+      run: |
+        tag='${{ steps.nbgv.outputs.NuGetPackageVersion }}'
+        if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+          git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
+          tagged_commit="$(git rev-parse "refs/tags/${tag}^{}")"
+          if [ "$tagged_commit" != "$GITHUB_SHA" ]; then
+            echo "Existing tag ${tag} points to ${tagged_commit}, not ${GITHUB_SHA}."
+            exit 1
+          fi
+        fi
 
     - name: Attest NuGet packages
       uses: actions/attest@v4.2.2
@@ -151,6 +169,7 @@ jobs:
       with:
         token: ${{ github.token }}
         tag_name: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
+        target_commitish: ${{ github.sha }}
         name: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
         prerelease: ${{ steps.nbgv.outputs.PrereleaseVersion != '' }}
         generate_release_notes: true

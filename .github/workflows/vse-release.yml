@@ -65,12 +65,23 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         RELEASE_TAG: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
       run: |
+        public_release='${{ steps.nbgv.outputs.PublicRelease }}'
+        if [ "${public_release,,}" != 'true' ]; then
+          echo "Refusing to publish non-public extension build ${RELEASE_TAG} from ${GITHUB_REF}."
+          exit 1
+        fi
         if [ -n "${{ steps.nbgv.outputs.PrereleaseVersion }}" ]; then
           echo "Refusing to publish prerelease extension ${RELEASE_TAG} from ${GITHUB_REF}."
           exit 1
         fi
         if ! gh release view "$RELEASE_TAG" >/dev/null; then
           echo "GitHub Release $RELEASE_TAG does not exist. Run the Release workflow first."
+          exit 1
+        fi
+        git fetch --force origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+        tagged_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{}")"
+        if [ "$tagged_commit" != "$GITHUB_SHA" ]; then
+          echo "Release tag ${RELEASE_TAG} points to ${tagged_commit}, not ${GITHUB_SHA}."
           exit 1
         fi
 

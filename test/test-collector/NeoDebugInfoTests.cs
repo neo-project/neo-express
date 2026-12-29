@@ -10,6 +10,8 @@
 
 using Neo.Collector.Models;
 using System;
+using System.IO;
+using System.IO.Compression;
 using Xunit;
 
 namespace test_collector;
@@ -42,5 +44,42 @@ public class NeoDebugInfoTests
         Assert.Equal(
             "Invalid debug info JSON: expected a JSON object for each method entry",
             ex.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Manifest_lookup_preserves_dots_in_contract_names(bool compressed)
+    {
+        const string json = """
+            {
+              "hash": "0x8c23f196d8a1bfd841a4a3b9428ab48f01b3c23f",
+              "documents": ["V2.cs"],
+              "methods": []
+            }
+            """;
+        var directory = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            var basePath = Path.Combine(directory.FullName, "Token.V2");
+            if (compressed)
+            {
+                using var zip = new ZipArchive(File.Create(basePath + ".nefdbgnfo"), ZipArchiveMode.Create);
+                using var writer = new StreamWriter(zip.CreateEntry("Token.V2.debug.json").Open());
+                writer.Write(json);
+            }
+            else
+            {
+                File.WriteAllText(basePath + ".debug.json", json);
+            }
+
+            Assert.True(NeoDebugInfo.TryLoadManifestDebugInfo(basePath + ".manifest.json", out var debugInfo));
+            Assert.Equal("V2.cs", Assert.Single(debugInfo.Documents));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 }

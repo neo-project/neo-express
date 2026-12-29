@@ -73,11 +73,11 @@ namespace Neo.Collector.Models
                 manifestPathName,
                 Utility.GetBaseName(manifestPath, MANIFEST_FILE_EXTENSION));
 
-            var nefdbgnfoPath = Path.ChangeExtension(basePath, NEF_DBG_NFO_EXTENSION);
+            var nefdbgnfoPath = basePath + NEF_DBG_NFO_EXTENSION;
             if (TryLoadCompressed(nefdbgnfoPath, out debugInfo))
                 return true;
 
-            var debugJsonPath = Path.ChangeExtension(basePath, DEBUG_JSON_EXTENSION);
+            var debugJsonPath = basePath + DEBUG_JSON_EXTENSION;
             return TryLoadUncompressed(debugJsonPath, out debugInfo);
         }
 

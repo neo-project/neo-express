@@ -7,12 +7,19 @@ on:
       - development
       - release/*
     paths:
-      - '.github/workflows/pr_cs.yml'
-      - '.github/workflows/test.yml'
+      - '.github/workflows/**'
       - '**.cs'
       - '**.csproj'
       - '**.props'
       - '**.targets'
+      - '**.sln'
+      - 'version.json'
+      - '**/version.json'
+      - 'global.json'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
   merge_group:
     types: [checks_requested]
     branches: [master]

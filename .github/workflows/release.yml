@@ -4,18 +4,35 @@ on:
   workflow_dispatch:
 
 jobs:
+  gate:
+    name: Require release branch
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check release branch
+      shell: bash
+      run: |
+        if [[ "${GITHUB_REF}" != refs/heads/release/* ]]; then
+          echo "Release workflow must be dispatched from a release/* branch. Current ref: ${GITHUB_REF}"
+          exit 1
+        fi
+
+  test:
+    name: Test Application
+    needs: [gate]
+    uses: ./.github/workflows/test.yml
+
   standalone:
     name: Standalone Build
-    if: startsWith(github.ref, 'refs/heads/release/')
+    needs: [gate]
     uses: ./.github/workflows/standalone.yml
 
   build:
     name: Standalone Pack/Release/Publish
-    if: startsWith(github.ref, 'refs/heads/release/')
-    needs: [standalone]
+    needs: [test, standalone]
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      attestations: write
       contents: write
       id-token: write
 
@@ -55,15 +72,43 @@ jobs:
           exit 1
         fi
 
-    - name: Create Release
-      uses: marvinpinto/action-automatic-releases@latest
+    - name: Verify NuGet Packages
+      shell: bash
+      run: |
+        version='${{ steps.nbgv.outputs.NuGetPackageVersion }}'
+        if [ -n '${{ steps.nbgv.outputs.PrereleaseVersion }}' ]; then
+          echo "Refusing to publish prerelease version ${version} from ${GITHUB_REF}."
+          exit 1
+        fi
+        expected=(
+          Neo.Express
+          Neo.Trace
+          Neo.Debug
+          Neo.BlockchainToolkit
+          Neo.Assertions
+          Neo.BuildTasks
+          Neo.Collector
+          Neo.Test.Runner
+          Neo.Test.Harness
+          Neo.WorkNet
+        )
+        for id in "${expected[@]}"; do
+          file="./dist/${id}.${version}.nupkg"
+          if [ ! -f "$file" ]; then
+            echo "Missing package $file"
+            exit 1
+          fi
+        done
+
+    - name: Attest NuGet packages
+      uses: actions/attest@v4.2.2
       with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        prerelease: ${{ steps.nbgv.outputs.PrereleaseVersion != '' }}
-        title: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
-        automatic_release_tag: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
-        files: |
-          /tmp/dist/*
+        subject-path: dist/*.nupkg
+
+    - name: Attest standalone distributions
+      uses: actions/attest@v4.2.2
+      with:
+        subject-path: /tmp/dist/*
 
     - name: NuGet login (OIDC)
       uses: NuGet/login@v1.2.0
@@ -72,31 +117,42 @@ jobs:
         user: ${{ secrets.NUGET_USER }}
 
     - name: Push Neo.Express Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Express.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Express.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.Trace Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Trace.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Trace.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.Debug Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Debug.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Debug.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Blockchain-toolkit-library Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.BlockchainToolkit.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.BlockchainToolkit.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.Assertions Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Assertions.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Assertions.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.BuildTasks Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.BuildTasks.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.BuildTasks.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.Collector Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Collector.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Collector.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.Test.Runner Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Test.Runner.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Test.Runner.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Neo.Test.Harness Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.Test.Harness.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.Test.Harness.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Neo.WorkNet Nuget.org
-      run: dotnet nuget push ${{ format('./dist/Neo.WorkNet.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ${{ format('./dist/Neo.WorkNet.{0}.nupkg', steps.nbgv.outputs.NuGetPackageVersion) }} --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v3.1.1
+      with:
+        token: ${{ github.token }}
+        tag_name: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
+        name: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
+        prerelease: ${{ steps.nbgv.outputs.PrereleaseVersion != '' }}
+        generate_release_notes: true
+        fail_on_unmatched_files: true
+        files: /tmp/dist/*

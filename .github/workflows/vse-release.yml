@@ -5,8 +5,11 @@ on:
 jobs:
 
   build-and-publish:
-    if: startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
     defaults:
       run:
         working-directory: extentions/neo3-visual-tracker
@@ -15,6 +18,15 @@ jobs:
     - uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
+
+    - name: Require release branch
+      working-directory: .
+      shell: bash
+      run: |
+        if [[ "${GITHUB_REF}" != refs/heads/release/* ]]; then
+          echo "Release Extension workflow must be dispatched from a release/* branch. Current ref: ${GITHUB_REF}"
+          exit 1
+        fi
 
     - name: Setup .NET Core SDK
       uses: actions/setup-dotnet@v6.1.0
@@ -46,18 +58,40 @@ jobs:
         EXTENSION_VERSION: ${{ steps.nbgv.outputs.NpmPackageVersion }}
         NEO_EXPRESS_NUPKG: ${{ format('{0}/dist/Neo.Express.{1}.nupkg', github.workspace, steps.nbgv.outputs.NuGetPackageVersion) }}
 
-    - name: Create Release
-      uses: softprops/action-gh-release@v3
-      with:
-        token: ${{ secrets.GITHUB_TOKEN }}
-        prerelease: ${{ contains(steps.nbgv.outputs.NpmPackageVersion, '-preview') }}
-        name: Release ${{ steps.nbgv.outputs.NpmPackageVersion }}
-        tag_name: ${{ steps.nbgv.outputs.NpmPackageVersion }}
-        files: |
-          extentions/neo3-visual-tracker/*.vsix
+    - name: Require existing GitHub Release
+      working-directory: .
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
+      run: |
+        if [ -n "${{ steps.nbgv.outputs.PrereleaseVersion }}" ]; then
+          echo "Refusing to publish prerelease extension ${RELEASE_TAG} from ${GITHUB_REF}."
+          exit 1
+        fi
+        if ! gh release view "$RELEASE_TAG" >/dev/null; then
+          echo "GitHub Release $RELEASE_TAG does not exist. Run the Release workflow first."
+          exit 1
+        fi
 
-    - name: Publish debug extension to VSCode Marketplace
+    - name: Attest VSIX
+      uses: actions/attest@v4.2.2
+      with:
+        subject-path: extentions/neo3-visual-tracker/*.vsix
+
+    - name: Attach VSIX to existing release
+      working-directory: .
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: ${{ steps.nbgv.outputs.NuGetPackageVersion }}
+      run: |
+        vsix="$(find extentions/neo3-visual-tracker -maxdepth 1 -name '*.vsix' -print -quit)"
+        test -n "$vsix"
+        gh release upload "$RELEASE_TAG" "$vsix" --clobber
+
+    - name: Publish extension to VS Code Marketplace
       run: |
         vsix="$(find . -maxdepth 1 -name '*.vsix' -print -quit)"
         test -n "$vsix"
-        npx vsce publish -i "$vsix" -p ${{ secrets.VSCODE_MARKETPLACE_TOKEN }}
+        npx vsce publish --oidc --packagePath "$vsix" --skip-duplicate

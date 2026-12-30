@@ -105,17 +105,27 @@ jobs:
           fi
         done
 
-    - name: Verify existing release tag commit
+    - name: Pin release tag to current commit
       shell: bash
       run: |
         tag='${{ steps.nbgv.outputs.NuGetPackageVersion }}'
-        if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+        status=0
+        git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null || status=$?
+        if [ "$status" -eq 0 ]; then
           git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
-          tagged_commit="$(git rev-parse "refs/tags/${tag}^{}")"
-          if [ "$tagged_commit" != "$GITHUB_SHA" ]; then
-            echo "Existing tag ${tag} points to ${tagged_commit}, not ${GITHUB_SHA}."
-            exit 1
+        elif [ "$status" -eq 2 ]; then
+          git tag "${tag}" "${GITHUB_SHA}"
+          if ! git push origin "refs/tags/${tag}"; then
+            git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
           fi
+        else
+          echo "Failed to query remote tag ${tag} (exit ${status})."
+          exit 1
+        fi
+        tagged_commit="$(git rev-parse "refs/tags/${tag}^{}")"
+        if [ "$tagged_commit" != "$GITHUB_SHA" ]; then
+          echo "Tag ${tag} points to ${tagged_commit}, not ${GITHUB_SHA}."
+          exit 1
         fi
 
     - name: Attest NuGet packages

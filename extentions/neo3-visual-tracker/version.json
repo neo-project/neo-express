@@ -3,7 +3,7 @@
   "version": "3.11.6",
   "publicReleaseRefSpec": [
     "^refs/heads/master$",
-    "^refs/heads/release/v\\d+(?:\\.\\d+)?$"
+    "^refs/heads/release/v\\d+(?:\\.\\d+(?:\\.\\d+)?)$"
   ],
   "cloudBuild": {
     "buildNumber": {

@@ -61,7 +61,7 @@ jobs:
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ (matrix.language == 'csharp' && 'manual') || 'none' }}
@@ -76,7 +76,7 @@ jobs:
       # If this step fails, then you should remove it and run the build manually (see below)
       - name: TypeScript and Javascript
         if: matrix.language == 'javascript-typescript'
-        uses: github/codeql-action/autobuild@v4
+        uses: github/codeql-action/autobuild@v4.39.7
 
       # ℹ️ Command-line programs to run using the OS shell.
       # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
@@ -92,7 +92,7 @@ jobs:
         if: matrix.language == 'csharp'
         uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: "11.0.1xx"
+          dotnet-version: "11.0.x"
 
       - name: Nerdbank.GitVersioning
         if: matrix.language == 'csharp'
@@ -117,6 +117,6 @@ jobs:
         run: dotnet build neo-express.sln --configuration Release --no-restore --verbosity minimal
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@v4.39.7
         with:
           category: "/language:${{matrix.language}}"
